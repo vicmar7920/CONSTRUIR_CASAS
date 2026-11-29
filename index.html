@@ -1,0 +1,2962 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nuestra Casa 3D — Mundo Vivo en Pareja</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PeerJS WebRTC -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        display: ['Fredoka', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            background: #0f172a;
+        }
+        #threeCanvasContainer {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.93);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1.5px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.3);
+        }
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.55);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="font-sans text-slate-800">
+
+    <!-- ESCENARIO 3D PRINCIPAL -->
+    <div id="threeCanvasContainer"></div>
+
+    <!-- =================================================================== -->
+    <!-- PANTALLA 0: LOBBY DE ENTRADA INSTANTÁNEA (SIN BLOQUEOS DE RED)      -->
+    <!-- =================================================================== -->
+    <section id="lobbyOverlay" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-gradient-to-br from-emerald-950/90 via-sky-950/85 to-indigo-950/90 backdrop-blur-md overflow-y-auto">
+        <div class="glass-panel w-full max-w-2xl rounded-3xl p-5 sm:p-7 space-y-5 my-auto">
+            <div class="text-center space-y-1.5">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+                    🏡 Simulador de Vida y Construcción 3D en Pareja
+                </div>
+                <h1 class="font-display font-bold text-2xl sm:text-4xl text-slate-900 tracking-tight">
+                    Nuestra Casa 3D — Mundo Vivo
+                </h1>
+                <p class="text-xs sm:text-sm font-semibold text-slate-600">
+                    Construyan pisos ilimitados, montañas con cascada, ríos, volcanes, granjas con 24+ animales únicos, picnic, radio con tu música y vida en 1ª persona.
+                </p>
+            </div>
+
+            <!-- Perfil del jugador -->
+            <div class="p-4 rounded-2xl bg-slate-100/95 border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">Tu nombre / apodo</label>
+                    <input id="lobbyNickname" type="text" maxlength="16" placeholder="Ej. Mi Amor / Arqui" class="w-full rounded-xl px-3.5 py-2.5 bg-white border-2 border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">Género en 1ª Persona</label>
+                    <select id="lobbyGenderSelect" class="w-full rounded-xl px-3 py-2.5 bg-white border-2 border-slate-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:border-emerald-500">
+                        <option value="chica">👩 Chica</option>
+                        <option value="chico">👨 Chico</option>
+                        <option value="libre">✨ Libre</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">Icono y Color</label>
+                    <div class="flex items-center gap-2">
+                        <select id="lobbyAvatarEmoji" class="rounded-xl px-2.5 py-2 bg-white border-2 border-slate-200 text-lg font-bold">
+                            <option value="🐼">🐼</option>
+                            <option value="🦕">🦕</option>
+                            <option value="🐱">🐱</option>
+                            <option value="🐶">🐶</option>
+                            <option value="🐰">🐰</option>
+                            <option value="🦊">🦊</option>
+                        </select>
+                        <div id="lobbyAvatarColors" class="flex items-center gap-1.5 flex-wrap"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Crear Sala o Unirse con Código -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-100/80 border-2 border-emerald-300 flex flex-col justify-between gap-3">
+                    <div class="space-y-1">
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">1 · Sala Online</span>
+                        <h2 class="font-display font-bold text-lg text-slate-900">✨ Crear Sala Nueva</h2>
+                        <p class="text-xs font-semibold text-slate-600">Entrás al instante y te da un código de 6 letras para tu pareja.</p>
+                    </div>
+                    <button id="btnCreateRoom" type="button" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-sm shadow-md active:scale-95 transition-all cursor-pointer">
+                        🚀 Crear Sala y Entrar Ya
+                    </button>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-100/80 border-2 border-indigo-300 flex flex-col justify-between gap-3">
+                    <div class="space-y-1">
+                        <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold">2 · Unirse</span>
+                        <h2 class="font-display font-bold text-lg text-slate-900">🔑 Unirme con Código</h2>
+                        <p class="text-xs font-semibold text-slate-600">Escribí el código de sala que creó tu pareja.</p>
+                    </div>
+                    <div class="space-y-2">
+                        <input id="lobbyJoinCode" type="text" maxlength="8" placeholder="EJ. CASA26" class="w-full rounded-xl px-3 py-2 bg-white border-2 border-indigo-200 text-center font-display font-bold text-base uppercase tracking-widest text-slate-900 focus:outline-none focus:border-indigo-500">
+                        <button id="btnJoinRoom" type="button" class="w-full py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-sm shadow-md active:scale-95 transition-all cursor-pointer">
+                            💕 Entrar a la Sala
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Entrada rápida local + Continuar mundo guardado -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2 border-t border-slate-200">
+                <button id="btnSoloMode" type="button" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs sm:text-sm shadow active:scale-95 transition-all cursor-pointer">
+                    ⚡ Entrar Rápido (Modo Local / Sin Esperas)
+                </button>
+                <button id="btnResumeSaved" type="button" class="hidden w-full sm:w-auto px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-xs sm:text-sm shadow active:scale-95 transition-all cursor-pointer">
+                    💾 Continuar casa guardada
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- HUD SUPERIOR: SALA, CLIMA/LLUVIA, AUDIO, TECHOS, PISOS, 1ª PERSONA  -->
+    <!-- =================================================================== -->
+    <header id="topHud" class="hidden fixed top-2 inset-x-2 z-30 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Izquierda: Marca, Estado y Código -->
+            <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2 pointer-events-auto">
+                <span class="font-display font-bold text-sm sm:text-base text-slate-900">🏡 Nuestra Casa 3D</span>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-extrabold text-slate-700">
+                    <span id="p2pDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="p2pLabel">Local</span>
+                </div>
+                <button id="btnOpenShare" type="button" class="hidden px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold">
+                    Sala: <span id="hudRoomCode">----</span> 📋
+                </button>
+                <span id="saveIndicator" class="hidden md:inline text-[11px] font-bold text-emerald-700">✓ Guardado</span>
+            </div>
+
+            <!-- Derecha: Clima, Audio, Techos, Pisos Ilimitados, Vivir 1ª Persona -->
+            <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto">
+                <div class="flex items-center bg-slate-100 rounded-xl p-0.5 shrink-0">
+                    <button type="button" data-sky="day" class="sky-btn px-2 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold" title="Día">☀️</button>
+                    <button type="button" data-sky="sunset" class="sky-btn px-2 py-1 rounded-lg text-slate-700 text-xs font-extrabold" title="Atardecer">🌅</button>
+                    <button type="button" data-sky="night" class="sky-btn px-2 py-1 rounded-lg text-slate-700 text-xs font-extrabold" title="Noche">🌙</button>
+                    <button type="button" data-sky="rain" class="sky-btn px-2 py-1 rounded-lg text-slate-700 text-xs font-extrabold" title="Lluvia">🌧️</button>
+                </div>
+
+                <button id="btnToggleAudio" type="button" class="px-2.5 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-950 text-xs font-extrabold shrink-0">
+                    🔊 Sonido ON
+                </button>
+
+                <button id="btnRoofMode" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-950 text-xs font-extrabold shrink-0">
+                    🏠 Techos: Visibles
+                </button>
+
+                <div class="flex items-center gap-1 bg-amber-100/90 px-2 py-1 rounded-xl shrink-0">
+                    <button id="btnFloorDown" type="button" class="w-6 h-6 rounded-lg bg-white text-slate-900 font-extrabold text-xs shadow-sm">−</button>
+                    <span id="floorLevelLabel" class="px-1.5 text-xs font-extrabold text-amber-950 whitespace-nowrap">📐 Piso 1</span>
+                    <button id="btnFloorUp" type="button" class="w-6 h-6 rounded-lg bg-amber-600 text-white font-extrabold text-xs shadow-sm" title="Subir o añadir piso">+</button>
+                </div>
+
+                <button id="btnFirstPerson" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shrink-0 shadow-sm">
+                    🚶 Vivir en 1ª Persona
+                </button>
+
+                <button id="btnToggleChat" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs font-extrabold shrink-0">
+                    💬
+                </button>
+
+                <button id="btnBackLobby" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold shrink-0" title="Cambiar sala">
+                    🚪
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- PANEL FLOTANTE DE AJUSTE FINO (SUB-CUADRÍCULA X/Z + ROTAR + PINTAR) -->
+    <!-- =================================================================== -->
+    <aside id="fineTunePanel" class="hidden fixed top-16 left-2 z-40 w-72 max-w-[92vw] glass-panel rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+            <span id="fineTuneTitle" class="font-display font-bold text-sm text-slate-900">✋ Ajustar Pieza</span>
+            <button id="btnCloseFineTune" type="button" class="px-2 py-0.5 rounded-lg bg-slate-200 text-xs font-extrabold">✕</button>
+        </div>
+        <p class="text-[11px] font-semibold text-slate-600">
+            Deslizá dentro del cuadrado, mové a otra celda tocando el piso o girá:
+        </p>
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div></div>
+            <button type="button" data-nudge="0,-0.25" class="nudge-btn py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 font-extrabold text-xs">⬆️ Z-</button>
+            <div></div>
+            <button type="button" data-nudge="-0.25,0" class="nudge-btn py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 font-extrabold text-xs">⬅️ X-</button>
+            <button type="button" data-nudge="center" class="nudge-btn py-1.5 rounded-xl bg-amber-100 font-extrabold text-[11px]">🎯 Centro</button>
+            <button type="button" data-nudge="0.25,0" class="nudge-btn py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 font-extrabold text-xs">➡️ X+</button>
+            <div></div>
+            <button type="button" data-nudge="0,0.25" class="nudge-btn py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 font-extrabold text-xs">⬇️ Z+</button>
+            <div></div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <button id="btnFineRotate" type="button" class="py-2 rounded-xl bg-indigo-600 text-white font-display font-bold text-xs">🔄 Girar 45°</button>
+            <button id="btnFinePaint" type="button" class="py-2 rounded-xl bg-pink-600 text-white font-display font-bold text-xs">🎨 Pintar</button>
+        </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- MINI CHAT FLOTANTE DE OBRA                                          -->
+    <!-- =================================================================== -->
+    <aside id="workChatDrawer" class="hidden fixed top-16 right-2 z-40 w-80 max-w-[92vw] glass-panel rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span class="font-display font-bold text-sm text-slate-900">💬 Chat en Pareja</span>
+            <button id="btnCloseChat" type="button" class="px-2 py-0.5 rounded-lg bg-slate-200 text-xs font-extrabold">✕</button>
+        </div>
+        <div id="workChatList" class="h-44 overflow-y-auto space-y-1.5 pr-1 text-xs"></div>
+        <form id="workChatForm" class="flex gap-1.5">
+            <input id="workChatInput" type="text" maxlength="100" placeholder="Escribí un mensaje..." class="flex-1 rounded-xl px-3 py-2 bg-white border border-slate-300 text-xs font-semibold focus:outline-none">
+            <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-display font-bold text-xs">Enviar</button>
+        </form>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- HUD MODO VIVIR EN 1ª PERSONA (COLISIONES, ACCIONES, MOCHILA, ROPA)  -->
+    <!-- =================================================================== -->
+    <div id="firstPersonHud" class="hidden fixed inset-0 z-30 pointer-events-none">
+        <div class="fixed top-2 inset-x-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+            <div class="glass-dark text-white px-3.5 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold">
+                <span id="fpFloorBadge" class="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Piso 1</span>
+                <span id="fpPostureBadge" class="text-amber-300">🚶 Caminando</span>
+                <span id="fpOutfitBadge" class="hidden sm:inline text-sky-300">👩 Chica · 💖 Romántica</span>
+                <button id="btnQuickDress" type="button" class="px-2 py-1 rounded-lg bg-pink-500/40 hover:bg-pink-500/60 text-pink-100 text-[11px] font-extrabold">
+                    👗 Ropa/Género
+                </button>
+            </div>
+
+            <div class="glass-dark text-white px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-extrabold">
+                <span title="Cosechas">🌾 <span id="invCrops">0</span></span>
+                <span title="Peces">🐟 <span id="invFish">0</span></span>
+                <span title="Agua">💧 <span id="invWater">0</span></span>
+                <span title="Platos">🍲 <span id="invMeals">0</span></span>
+                <span title="En Almacén">📦 <span id="invStored">0</span></span>
+                <button id="btnOpenStorageModal" type="button" class="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs">
+                    📦 Almacén
+                </button>
+                <button id="btnExitFirstPerson" type="button" class="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-xs">
+                    ✕ Construir
+                </button>
+            </div>
+        </div>
+
+        <!-- Botones grandes de interacción contextual -->
+        <div id="fpActionPrompt" class="hidden fixed bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto flex flex-col items-center gap-2">
+            <button id="btnTriggerInteract" type="button" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 font-display font-bold text-sm sm:text-base shadow-2xl border-2 border-white active:scale-95 transition-transform">
+                ✨ Interactuar [E]
+            </button>
+            <button id="btnSecondaryInteract" type="button" class="hidden px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-bold text-xs shadow-xl border border-white active:scale-95">
+                🍽️ Servir Comida en Picnic/Mesa
+            </button>
+        </div>
+
+        <!-- Botón rápido levantarse o comer -->
+        <div id="fpStandUpPrompt" class="hidden fixed bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto flex items-center gap-2">
+            <button id="btnEatMealAction" type="button" class="hidden px-4 py-3 rounded-2xl bg-emerald-400 text-slate-950 font-display font-bold text-xs sm:text-sm shadow-2xl border-2 border-white">
+                😋 Comer Plato 🍲
+            </button>
+            <button id="btnStandUp" type="button" class="px-5 py-3 rounded-2xl bg-amber-400 text-slate-950 font-display font-bold text-xs sm:text-sm shadow-2xl border-2 border-white">
+                🧍 Levantarse [Espacio]
+            </button>
+        </div>
+
+        <!-- Joystick táctil -->
+        <div id="touchJoystickZone" class="fixed bottom-5 left-5 w-28 h-28 rounded-full bg-white/25 border-2 border-white/60 backdrop-blur-md pointer-events-auto flex items-center justify-center touch-none">
+            <div id="touchJoystickKnob" class="w-11 h-11 rounded-full bg-white shadow-lg pointer-events-none"></div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- PANEL INFERIOR DE CONSTRUCCIÓN                                      -->
+    <!-- =================================================================== -->
+    <footer id="builderDock" class="hidden fixed bottom-2 inset-x-2 z-30 pointer-events-none">
+        <div class="max-w-7xl mx-auto space-y-1.5 pointer-events-auto">
+
+            <!-- Fila 1: Herramientas + 64 Colores -->
+            <div class="glass-panel rounded-2xl p-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                    <button type="button" data-tool="place" class="tool-btn px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0">
+                        🧱 Colocar
+                    </button>
+                    <button type="button" data-tool="move" class="tool-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold shrink-0">
+                        ✋ Mover / Ajustar
+                    </button>
+                    <button id="btnRotatePiece" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold shrink-0">
+                        🔄 Girar (<span id="rotDegLabel">0°</span>)
+                    </button>
+                    <button type="button" data-tool="paint" class="tool-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold shrink-0">
+                        🎨 Pintar
+                    </button>
+                    <button type="button" data-tool="inspect" class="tool-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold shrink-0">
+                        🎁 Nota
+                    </button>
+                    <button type="button" data-tool="delete" class="tool-btn px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold shrink-0">
+                        🗑️
+                    </button>
+                    <button id="btnUndo" type="button" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold shrink-0">
+                        ↩️
+                    </button>
+                </div>
+
+                <div id="colorSwatchesRow" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5"></div>
+            </div>
+
+            <!-- Fila 2: Categorías + Buscador + Terreno + Piezas -->
+            <div class="glass-panel rounded-3xl p-2.5 space-y-2">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        <button type="button" data-cat="terreno" class="cat-tab px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-display font-bold text-xs shrink-0">🌱 Terreno & Ríos</button>
+                        <button type="button" data-cat="naturaleza" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🏔️ Montaña/Picnic/Radio</button>
+                        <button type="button" data-cat="estructura" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🧱 Paredes & Techos</button>
+                        <button type="button" data-cat="sala" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🛋️ Sala (210)</button>
+                        <button type="button" data-cat="cocina" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🍳 Cocina (210)</button>
+                        <button type="button" data-cat="dormitorio" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🛏️ Cuarto/Espejo (210)</button>
+                        <button type="button" data-cat="bano" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🚿 Baño/Lavar (210)</button>
+                        <button type="button" data-cat="animales" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">🐾 Animales Únicos</button>
+                        <button type="button" data-cat="pareja" class="cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0">💝 Pareja</button>
+                    </div>
+
+                    <input id="catalogSearchInput" type="text" placeholder="🔍 Buscar mueble, río, espejo, radio..." class="w-full sm:w-56 rounded-xl px-3 py-1.5 bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <!-- Controles de expansión de terreno -->
+                <div id="terrainExpandControls" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-slate-200/80">
+                    <span class="text-[11px] font-extrabold text-emerald-900 shrink-0">Bioma:</span>
+                    <button type="button" data-biome="grass" class="biome-btn px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-950 text-[11px] font-extrabold shrink-0">🌿 Césped</button>
+                    <button type="button" data-biome="beach" class="biome-btn px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 text-[11px] font-extrabold shrink-0">🏖️ Playa</button>
+                    <button type="button" data-biome="warm" class="biome-btn px-2.5 py-1 rounded-lg bg-orange-100 text-orange-950 text-[11px] font-extrabold shrink-0">🏜️ Tierra</button>
+                    <button type="button" data-biome="snow" class="biome-btn px-2.5 py-1 rounded-lg bg-sky-100 text-sky-950 text-[11px] font-extrabold shrink-0">❄️ Nieve</button>
+                    <button type="button" data-biome="forest" class="biome-btn px-2.5 py-1 rounded-lg bg-teal-900 text-white text-[11px] font-extrabold shrink-0">🌲 Bosque</button>
+                    <span class="text-slate-300">|</span>
+                    <span class="text-[11px] font-extrabold text-indigo-900 shrink-0">Ampliar parcela:</span>
+                    <button type="button" data-expand="north" class="expand-land-btn px-2 py-1 rounded-lg bg-indigo-100 text-indigo-950 text-[11px] font-extrabold shrink-0">+ Norte</button>
+                    <button type="button" data-expand="south" class="expand-land-btn px-2 py-1 rounded-lg bg-indigo-100 text-indigo-950 text-[11px] font-extrabold shrink-0">+ Sur</button>
+                    <button type="button" data-expand="east" class="expand-land-btn px-2 py-1 rounded-lg bg-indigo-100 text-indigo-950 text-[11px] font-extrabold shrink-0">+ Este</button>
+                    <button type="button" data-expand="west" class="expand-land-btn px-2 py-1 rounded-lg bg-indigo-100 text-indigo-950 text-[11px] font-extrabold shrink-0">+ Oeste</button>
+                </div>
+
+                <!-- Lista horizontal de ítems -->
+                <div id="catalogItemsRow" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =================================================================== -->
+    <!-- MODALES INTERACTIVOS (COMPARTIR, ESPEJO, RADIO, ALMACÉN, ROPA, etc.)-->
+    <!-- =================================================================== -->
+    <div id="modalShare" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900">🔑 Código de Sala Online</h3>
+                <button type="button" id="closeModalShare" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
+                <div id="shareCodeBig" class="font-display font-bold text-3xl tracking-widest text-emerald-900">------</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="btnCopyRoomCode" type="button" class="py-3 rounded-2xl bg-slate-900 text-white font-display font-bold text-xs">📋 Copiar Código</button>
+                <a id="linkShareWhatsapp" href="#" target="_blank" rel="noopener noreferrer" class="py-3 rounded-2xl bg-emerald-600 text-white font-display font-bold text-xs flex items-center justify-center">💬 WhatsApp</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalSecretGift" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <h3 id="secretModalTitle" class="font-display font-bold text-lg text-slate-900">🎁 Nota Secreta</h3>
+                <button type="button" id="closeModalSecret" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <textarea id="secretModalTextarea" rows="3" maxlength="160" placeholder="Escribí una nota escondida..." class="w-full rounded-2xl p-3 bg-white border-2 border-rose-200 text-sm font-bold text-slate-800 focus:outline-none"></textarea>
+            <button id="btnSaveSecretText" type="button" class="w-full py-3 rounded-2xl bg-rose-600 text-white font-display font-bold text-sm shadow">💝 Guardar</button>
+        </div>
+    </div>
+
+    <!-- Modal Armario / Elegir Género y Ropa -->
+    <div id="modalWardrobe" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900">👗 Vestidor — Género y Ropa</h3>
+                <button type="button" id="closeModalWardrobe" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <div class="flex items-center justify-center gap-2">
+                <button type="button" data-gender="chica" class="gender-pick-btn px-3.5 py-2 rounded-xl bg-pink-600 text-white text-xs font-extrabold">👩 Chica</button>
+                <button type="button" data-gender="chico" class="gender-pick-btn px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">👨 Chico</button>
+                <button type="button" data-gender="libre" class="gender-pick-btn px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">✨ Libre</button>
+            </div>
+            <div id="wardrobeOutfitsGrid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+    </div>
+
+    <!-- Modal Espejo Reflejo en Vivo -->
+    <div id="modalMirrorView" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-sm p-5 space-y-3 text-center">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900">🪞 Reflejo en el Espejo</h3>
+                <button type="button" id="closeModalMirror" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-gradient-to-b from-sky-100 via-white to-emerald-100 border-4 border-amber-300 space-y-2">
+                <div id="mirrorAvatarEmoji" class="text-6xl">👩</div>
+                <div id="mirrorPersonName" class="font-display font-bold text-base text-slate-900">Tú · Chica</div>
+                <div id="mirrorOutfitBadge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold text-white bg-pink-500">💖 Cita Romántica</div>
+                <p class="text-xs font-semibold text-slate-600">¡Así te ves ahora mismo en su casa 3D!</p>
+            </div>
+            <button id="btnMirrorOpenWardrobe" type="button" class="w-full py-2.5 rounded-2xl bg-slate-900 text-white font-display font-bold text-xs">👗 Cambiar Género o Ropa</button>
+        </div>
+    </div>
+
+    <!-- Modal Radio / Música Subida desde Celular con Guardado y Descarga -->
+    <div id="modalRadioPlayer" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900">📻 Radio de Pareja & Picnic</h3>
+                <button type="button" id="closeModalRadio" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] uppercase font-extrabold text-emerald-400">Reproduciendo</div>
+                    <div id="radioNowPlayingLabel" class="text-xs font-bold truncate max-w-[210px]">🎶 Brisa Romántica en Casa</div>
+                </div>
+                <button id="btnRadioPlayPause" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-display font-bold text-xs">▶ Play</button>
+            </div>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-extrabold text-slate-700">📱 Subir canción desde tu celular (se guarda y podés descargarla):</label>
+                <input id="radioFileInput" type="file" accept="audio/*" class="block w-full text-xs font-bold text-slate-700 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-600 file:text-white file:font-bold">
+            </div>
+            <div id="radioTracksList" class="max-h-40 overflow-y-auto space-y-1.5 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Modal Almacén / Despensa / Baúl -->
+    <div id="modalStorageChest" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900">📦 Despensa y Baúl</h3>
+                <button type="button" id="closeModalStorage" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs font-extrabold">
+                <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                    <div>En Mochila</div>
+                    <div class="text-sm text-amber-900 mt-1">🌾<span id="storBagCrops">0</span> 🐟<span id="storBagFish">0</span> 💧<span id="storBagWater">0</span> 🍲<span id="storBagMeals">0</span></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <div>En Almacén</div>
+                    <div class="text-sm text-emerald-900 mt-1">🌾<span id="storBoxCrops">0</span> 🐟<span id="storBoxFish">0</span> 💧<span id="storBoxWater">0</span> 🍲<span id="storBoxMeals">0</span></div>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btnDepositAllToStorage" type="button" class="py-2.5 rounded-2xl bg-emerald-600 text-white font-display font-bold text-xs">📥 Guardar Todo</button>
+                <button id="btnWithdrawAllFromStorage" type="button" class="py-2.5 rounded-2xl bg-indigo-600 text-white font-display font-bold text-xs">📤 Sacar Todo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Sembrar en Huerto (14 Semillas · Crece en 5 segundos) -->
+    <div id="modalSeeds" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900">🌱 Elegí qué Sembrar</h3>
+                <button type="button" id="closeModalSeeds" class="px-2.5 py-1 rounded-xl bg-slate-200 text-xs font-extrabold">✕</button>
+            </div>
+            <p class="text-xs font-semibold text-slate-600">¡Todas las semillas crecen en 5 segundos exactos!</p>
+            <div id="seedsGrid" class="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 glass-dark text-white px-4 py-2 rounded-2xl text-xs font-extrabold shadow-xl"></div>
+
+    <script>
+        // =========================================================================
+        // 1. PALETA DE 64 COLORES, BIOMAS, VESTUARIOS Y 14 SEMILLAS
+        // =========================================================================
+        const COLOR_PALETTE = [
+            { name: "Original", hex: null },
+            "#ffffff", "#f8fafc", "#f1f5f9", "#e2e8f0", "#cbd5e1", "#94a3b8", "#64748b", "#334155", "#1e293b", "#0f172a",
+            "#fef2f2", "#fecaca", "#f87171", "#ef4444", "#dc2626", "#991b1b", "#7f1d1d",
+            "#fff1f2", "#fecdd3", "#fda4af", "#fb7185", "#f43f5e", "#e11d48", "#9f1239",
+            "#fdf4ff", "#f5d0fe", "#e879f9", "#d946ef", "#a855f7", "#7e22ce", "#581c87",
+            "#eff6ff", "#bfdbfe", "#60a5fa", "#3b82f6", "#2563eb", "#1d4ed8", "#1e3a8a",
+            "#ecfeff", "#a5f3fc", "#22d3ee", "#06b6d4", "#0891b2", "#0e7490",
+            "#ecfdf5", "#a7f3d0", "#34d399", "#10b981", "#059669", "#047857", "#064e3b",
+            "#fefce8", "#fef08a", "#facc15", "#eab308", "#ca8a04", "#f97316", "#ea580c",
+            "#fffbeb", "#fde68a", "#d97706", "#b45309", "#92400e", "#78350f", "#451a03"
+        ].map((c, idx) => typeof c === "string" ? { name: `Color ${idx}`, hex: c } : c);
+
+        const BIOMES = {
+            grass:  { name: "Césped", ground: 0x52b788, grid: 0x40916c, sky: 0x87ceeb },
+            beach:  { name: "Playa",  ground: 0xfde68a, grid: 0xf59e0b, sky: 0x7dd3fc },
+            warm:   { name: "Tierra", ground: 0xd97706, grid: 0xb45309, sky: 0xfdba74 },
+            snow:   { name: "Nieve",  ground: 0xf1f5f9, grid: 0xcbd5e1, sky: 0xbae6fd },
+            forest: { name: "Bosque", ground: 0x1b4332, grid: 0x081c15, sky: 0x34d399 }
+        };
+
+        const OUTFITS = [
+            { id: "romantic", name: "💖 Cita Romántica", color: "#f43f5e" },
+            { id: "casual",   name: "👕 Casual Urbano",  color: "#38bdf8" },
+            { id: "farmer",   name: "🧑‍🌾 Granjero/a",     color: "#f59e0b" },
+            { id: "chef",     name: "👨‍🍳 Chef Estrella",  color: "#e2e8f0" },
+            { id: "cozy",     name: "🧸 Pijama Suave",   color: "#a855f7" },
+            { id: "gala",     name: "🤵 Traje de Gala",  color: "#1e293b" }
+        ];
+
+        const SEEDS = [
+            { id: "strawberry", name: "🍓 Fresas",      color: 0xf43f5e },
+            { id: "tomato",     name: "🍅 Tomates",     color: 0xef4444 },
+            { id: "corn",       name: "🌽 Maíz/Choclo", color: 0xfacc15 },
+            { id: "carrot",     name: "🥕 Zanahorias",  color: 0xf97316 },
+            { id: "sunflower",  name: "🌻 Girasoles",   color: 0xeab308 },
+            { id: "pumpkin",    name: "🎃 Calabazas",   color: 0xea580c },
+            { id: "potato",     name: "🥔 Papas",       color: 0xd97706 },
+            { id: "watermelon", name: "🍉 Sandías",     color: 0x22c55e },
+            { id: "grape",      name: "🍇 Uvas",        color: 0x9333ea },
+            { id: "wheat",      name: "🌾 Trigo",       color: 0xfde047 },
+            { id: "rose",       name: "🌹 Rosas",       color: 0xe11d48 },
+            { id: "bamboo",     name: "🎋 Bambú",       color: 0x16a34a },
+            { id: "pineapple",  name: "🍍 Piñas",       color: 0xf59e0b },
+            { id: "chili",      name: "🌶️ Ají Picante", color: 0xdc2626 }
+        ];
+
+        // =========================================================================
+        // 2. MOTOR WEB AUDIO API (ANIMALES, AGUA, VOLCÁN, LLUVIA Y ACCIONES)
+        // =========================================================================
+        const SoundEngine = {
+            ctx: null,
+            enabled: true,
+            ambientGain: null,
+            lastAnimalSoundAt: 0,
+
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (!AC) return;
+                        this.ctx = new AC();
+                        const sr = this.ctx.sampleRate;
+                        const buf = this.ctx.createBuffer(1, sr * 2, sr);
+                        const data = buf.getChannelData(0);
+                        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+                        this.ambientGain = this.ctx.createGain();
+                        this.ambientGain.gain.value = 0.015;
+                        this.ambientGain.connect(this.ctx.destination);
+
+                        const src = this.ctx.createBufferSource();
+                        src.buffer = buf;
+                        src.loop = true;
+                        const flt = this.ctx.createBiquadFilter();
+                        flt.type = "lowpass";
+                        flt.frequency.value = 420;
+                        src.connect(flt);
+                        flt.connect(this.ambientGain);
+                        src.start();
+                    }
+                    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+                } catch (_) {}
+            },
+
+            setEnabled(val) {
+                this.enabled = val;
+                if (this.ambientGain && this.ctx) {
+                    this.ambientGain.gain.setTargetAtTime(val ? 0.035 : 0, this.ctx.currentTime, 0.1);
+                }
+            },
+
+            updateEnvironmentSoundscape(hasWaterNear, hasVolcanoNear, isRaining) {
+                if (!this.ctx || !this.ambientGain || !this.enabled) return;
+                let v = 0.01;
+                if (hasWaterNear) v += 0.04;
+                if (hasVolcanoNear) v += 0.045;
+                if (isRaining) v += 0.065;
+                this.ambientGain.gain.setTargetAtTime(Math.min(0.15, v), this.ctx.currentTime, 0.25);
+            },
+
+            playTone(f1, f2, dur, type = "sine", vol = 0.11) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(f1, now);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(45, f2), now + dur);
+                    g.gain.setValueAtTime(vol, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    osc.connect(g);
+                    g.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + dur);
+                } catch (_) {}
+            },
+
+            playAnimalSound(kind) {
+                if (!this.enabled) return;
+                if (kind === "dino") this.playTone(150, 58, 0.42, "sawtooth", 0.13);
+                else if (kind === "cow") this.playTone(195, 130, 0.48, "sawtooth", 0.11);
+                else if (kind === "pig") this.playTone(320, 460, 0.16, "square", 0.08);
+                else if (kind === "bird") this.playTone(1350, 2100, 0.12, "sine", 0.09);
+                else if (kind === "fish") this.playTone(480, 720, 0.09, "sine", 0.06);
+                else this.playTone(390, 540, 0.18, "triangle", 0.09);
+            },
+
+            playActionSound(kind) {
+                if (kind === "splash") this.playTone(520, 190, 0.24, "sine", 0.12);
+                else if (kind === "cook") this.playTone(760, 1020, 0.18, "triangle", 0.1);
+                else if (kind === "eat") this.playTone(280, 420, 0.14, "sine", 0.11);
+                else if (kind === "tv") this.playTone(880, 880, 0.08, "square", 0.07);
+                else this.playTone(500, 700, 0.12, "sine", 0.09);
+            }
+        };
+
+        // =========================================================================
+        // 3. CATÁLOGO DE CONSTRUCCIÓN (RÍOS CURVOS, CASCADA ↓, 24+ ANIMALES ÚNICOS)
+        // =========================================================================
+        const CATALOG = [];
+
+        [
+            { id: "tile_flower_grass",  name: "Pasto con Flores",    icon: "🌼", isFloor: true },
+            { id: "tile_garden_soil",   name: "Tierra de Huerto",    icon: "🌱", isFloor: true, isFarmPlot: true },
+            { id: "tile_river_straight",name: "Río Recto (Pasto)",   icon: "🏞️", isFloor: true, isWater: true },
+            { id: "tile_river_curve",   name: "Río Curva L (Pasto)", icon: "↪️", isFloor: true, isWater: true },
+            { id: "tile_river_t",       name: "Río en T (Pasto)",    icon: "🔱", isFloor: true, isWater: true },
+            { id: "tile_river_cross",   name: "Río Cruce + (Pasto)", icon: "➕", isFloor: true, isWater: true },
+            { id: "tile_river_mouth",   name: "Río Desembocadura",   icon: "🌊", isFloor: true, isWater: true },
+            { id: "tile_wood_deck",     name: "Piso Madera Deck",    icon: "🪵", isFloor: true },
+            { id: "tile_stone_path",    name: "Camino de Piedra",    icon: "🪨", isFloor: true },
+            { id: "tile_brick_path",    name: "Camino Ladrillo",     icon: "🧱", isFloor: true },
+            { id: "tile_marble",        name: "Piso Mármol",         icon: "⬜", isFloor: true },
+            { id: "fence_wood",         name: "Cerco Blanco",        icon: "🚧", isSolid: true, isFence: true },
+            { id: "fence_ranch",        name: "Cerco de Granja",     icon: "🪵", isSolid: true, isFence: true },
+            { id: "fence_stone",        name: "Cerco de Piedra",     icon: "🪨", isSolid: true, isFence: true }
+        ].forEach(x => CATALOG.push({ ...x, cat: "terreno" }));
+
+        [
+            { id: "mountain_waterfall_2x2", name: "Montaña 2x2 + Cascada ↓", icon: "🏔️", footprint: 2, isSolid: true, isWater: true },
+            { id: "volcano_fire_2x2",       name: "Volcán 2x2 con Fuego",    icon: "🌋", footprint: 2, isSolid: true },
+            { id: "lagoon_water_2x2",       name: "Laguna 2x2 + Peces",      icon: "🏝️", footprint: 2, isWater: true },
+            { id: "picnic_blanket",         name: "Mantel Picnic Pareja",    icon: "🧺", interactType: "picnic" },
+            { id: "party_radio",            name: "Radio Musical / Celular", icon: "📻", isSolid: true, interactType: "radio" },
+            { id: "storage_chest",          name: "Baúl Almacenamiento",     icon: "📦", isSolid: true, interactType: "storage" },
+            { id: "pool_module",            name: "Piscina Azul",            icon: "🏊", isFloor: true, isWater: true },
+            { id: "fountain",               name: "Fuente de Agua",          icon: "⛲", isSolid: true, isWater: true },
+            { id: "tree_oak",               name: "Árbol Frondoso",          icon: "🌳", isSolid: true },
+            { id: "tree_pine",              name: "Pino Alto",               icon: "🌲", isSolid: true },
+            { id: "tree_cherry",            name: "Cerezo Rosa",             icon: "🌸", isSolid: true },
+            { id: "flower_bush",            name: "Arbusto Florido",         icon: "🌺" },
+            { id: "bbq_grill",              name: "Parrilla (Cocinar)",      icon: "🍖", isSolid: true, interactType: "cook" },
+            { id: "swing_bench",            name: "Hamaca Pareja",           icon: "🎠", isSolid: true, interactType: "sit" },
+            { id: "street_lamp",            name: "Farol Nocturno",          icon: "🏮", isSolid: true }
+        ].forEach(x => CATALOG.push({ ...x, cat: "naturaleza" }));
+
+        [
+            { id: "wall_edge_white",  name: "Pared Borde Moderna", icon: "🏛️", isEdgeWall: true, isSolid: true },
+            { id: "wall_edge_brick",  name: "Pared Borde Ladrillo",icon: "🧱", isEdgeWall: true, isSolid: true },
+            { id: "wall_edge_wood",   name: "Pared Borde Madera",  icon: "🪵", isEdgeWall: true, isSolid: true },
+            { id: "wall_edge_stone",  name: "Pared Borde Piedra",  icon: "🪨", isEdgeWall: true, isSolid: true },
+            { id: "wall_edge_glass",  name: "Pared Borde Cristal", icon: "🪟", isEdgeWall: true, isSolid: true },
+            { id: "door_edge_wood",   name: "Puerta Abierta Borde",icon: "🚪", isEdgeWall: true },
+            { id: "win_edge_large",   name: "Ventanal en Borde",   icon: "🪟", isEdgeWall: true, isSolid: true },
+            { id: "floor_slab",       name: "Losa de Piso / Balcón",icon:"🟫", isFloor: true },
+            { id: "stairs_straight",  name: "Escalera Recta",      icon: "🪜", isStair: true },
+            { id: "stairs_spiral",    name: "Escalera Caracol",    icon: "🌀", isStair: true },
+            { id: "stairs_modern",    name: "Escalera Flotante",   icon: "📶", isStair: true },
+            { id: "roof_gable_2",     name: "Techo 2 Aguas",       icon: "🏠", isRoof: true },
+            { id: "roof_hip_4",       name: "Techo 4 Aguas",       icon: "🏡", isRoof: true },
+            { id: "roof_flat_terrace",name: "Techo Terraza Plana", icon: "🏢", isRoof: true },
+            { id: "roof_shed_slope",  name: "Techo Inclinado",     icon: "📐", isRoof: true },
+            { id: "roof_pyramid",     name: "Techo Piramidal",     icon: "⛺", isRoof: true },
+            { id: "roof_dome",        name: "Techo Cúpula Cristal",icon: "🔮", isRoof: true }
+        ].forEach(x => CATALOG.push({ ...x, cat: "estructura" }));
+
+        function populateRoomVariations(catKey, baseArchetypes, styles, adjectives) {
+            baseArchetypes.forEach(arch => {
+                CATALOG.push({
+                    id: `${catKey}_${arch.shape}_base`,
+                    cat: catKey,
+                    name: arch.baseName,
+                    icon: arch.icon,
+                    shape: arch.shape,
+                    defaultColor: arch.color,
+                    isRug: !!arch.isRug,
+                    isSolid: !arch.isRug,
+                    interactType: arch.interactType || null
+                });
+            });
+            let count = baseArchetypes.length;
+            outer:
+            for (let s = 0; s < styles.length; s++) {
+                for (let a = 0; a < adjectives.length; a++) {
+                    for (let b = 0; b < baseArchetypes.length; b++) {
+                        if (count >= 210) break outer;
+                        const arch = baseArchetypes[b];
+                        const st = styles[s];
+                        const adj = adjectives[a];
+                        CATALOG.push({
+                            id: `${catKey}_${arch.shape}_${s}_${a}_${b}`,
+                            cat: catKey,
+                            name: `${arch.short} ${st.label} ${adj}`,
+                            icon: arch.icon,
+                            shape: arch.shape,
+                            defaultColor: st.hex,
+                            isRug: !!arch.isRug,
+                            isSolid: !arch.isRug,
+                            interactType: arch.interactType || null
+                        });
+                        count++;
+                    }
+                }
+            }
+        }
+
+        const ROOM_STYLES = [
+            { label: "Nórdico", hex: "#f8fafc" },
+            { label: "Roble", hex: "#b45309" },
+            { label: "Nogal", hex: "#451a03" },
+            { label: "Rosa Velvet", hex: "#f472b6" },
+            { label: "Esmeralda", hex: "#10b981" },
+            { label: "Zafiro", hex: "#2563eb" },
+            { label: "Terracota", hex: "#ea580c" },
+            { label: "Lavanda", hex: "#a855f7" },
+            { label: "Dorado", hex: "#eab308" },
+            { label: "Carbón", hex: "#1e293b" }
+        ];
+        const ROOM_ADJS = ["Deluxe", "Clásico", "Moderno", "Cozy", "Minimal", "Vintage", "Imperial"];
+
+        populateRoomVariations("sala", [
+            { shape: "sofa_l",      short: "Sofá en L",      baseName: "Sofá en L (Sentarse)", icon: "🛋️", color: "#f43f5e", interactType: "sit" },
+            { shape: "armchair",    short: "Sillón",         baseName: "Sillón (Sentarse)",    icon: "💺", color: "#38bdf8", interactType: "sit" },
+            { shape: "tv_stand",    short: "Televisor",      baseName: "Smart TV Canales",     icon: "📺", color: "#78350f", interactType: "tv" },
+            { shape: "radio_box",   short: "Radio Música",   baseName: "Radio / Música",       icon: "📻", color: "#ea580c", interactType: "radio" },
+            { shape: "rug_round",   short: "Alfombra",       baseName: "Alfombra sobre Piso",  icon: "🧶", color: "#fda4af", isRug: true },
+            { shape: "coffee_table",short: "Mesa Ratona",    baseName: "Mesa Ratona",          icon: "🪵", color: "#b45309" },
+            { shape: "fireplace",   short: "Chimenea",       baseName: "Chimenea con Fuego",   icon: "🔥", color: "#b91c1c" },
+            { shape: "bookshelf",   short: "Biblioteca",     baseName: "Biblioteca Alta",      icon: "📚", color: "#92400e" },
+            { shape: "floor_lamp",  short: "Lámpara Pie",    baseName: "Lámpara de Pie",       icon: "💡", color: "#fef08a" },
+            { shape: "piano",       short: "Piano",          baseName: "Piano de Sala",        icon: "🎹", color: "#1e293b", interactType: "sit" },
+            { shape: "plant_pot",   short: "Maceta Interior",baseName: "Planta de Interior",   icon: "🪴", color: "#22c55e" }
+        ], ROOM_STYLES, ROOM_ADJS);
+
+        populateRoomVariations("cocina", [
+            { shape: "kitchen_stove", short: "Cocina/Horno", baseName: "Cocina (Cocinar)",     icon: "🍳", color: "#e2e8f0", interactType: "cook" },
+            { shape: "kitchen_sink",  short: "Bacha Platos", baseName: "Bacha (Lavar Platos)", icon: "🚰", color: "#f8fafc", interactType: "dishes" },
+            { shape: "fridge",        short: "Heladera",     baseName: "Heladera (Almacén)",   icon: "🧊", color: "#f1f5f9", interactType: "storage" },
+            { shape: "dining_set",    short: "Comedor",      baseName: "Mesa Comedor (Comer)", icon: "🍽️", color: "#92400e", interactType: "eat_table" },
+            { shape: "bar_counter",   short: "Barra Isla",   baseName: "Barra Desayunadora",   icon: "🥐", color: "#b45309", interactType: "sit" },
+            { shape: "coffee_maker",  short: "Cafetera",     baseName: "Rincón Cafetero",      icon: "☕", color: "#334155", interactType: "cook" },
+            { shape: "kitchen_cabinet",short:"Alacena",      baseName: "Alacena (Almacén)",    icon: "🗄️", color: "#fffbeb", interactType: "storage" },
+            { shape: "rug_rect",      short: "Tapete Cocina",baseName: "Tapete de Cocina",     icon: "🧶", color: "#fde68a", isRug: true }
+        ], ROOM_STYLES, ROOM_ADJS);
+
+        populateRoomVariations("dormitorio", [
+            { shape: "double_bed",    short: "Cama Doble",   baseName: "Cama Doble (Acostarse)", icon: "🛏️", color: "#fda4af", interactType: "sleep" },
+            { shape: "wardrobe",      short: "Armario Ropa", baseName: "Vestidor (Género/Ropa)", icon: "👗", color: "#92400e", interactType: "wardrobe" },
+            { shape: "mirror_full",   short: "Espejo Cuerpo",baseName: "Espejo (Ver Reflejo)",   icon: "🪞", color: "#e0f2fe", interactType: "mirror" },
+            { shape: "nightstand",    short: "Mesa de Luz",  baseName: "Mesa de Luz + Velador",  icon: "🪔", color: "#b45309" },
+            { shape: "gaming_desk",   short: "Escritorio PC",baseName: "Escritorio Estudio/Gamer",icon: "💻", color: "#1e293b", interactType: "sit" },
+            { shape: "rug_round",     short: "Alfombra Suave",baseName:"Alfombra de Dormitorio", icon: "🧶", color: "#e9d5ff", isRug: true },
+            { shape: "crib_bed",      short: "Cama Individual",baseName:"Cama Individual",       icon: "🛌", color: "#bae6fd", interactType: "sleep" }
+        ], ROOM_STYLES, ROOM_ADJS);
+
+        populateRoomVariations("bano", [
+            { shape: "washing_machine",short:"Lavarropas",   baseName: "Lavarropas (Lavar Ropa)", icon: "🧺", color: "#ffffff", interactType: "laundry" },
+            { shape: "mirror_full",   short: "Espejo Baño",  baseName: "Espejo (Ver Reflejo)",    icon: "🪞", color: "#e0f2fe", interactType: "mirror" },
+            { shape: "bathtub",       short: "Bañera Spa",   baseName: "Bañera Hidromasaje",      icon: "🛁", color: "#ffffff", interactType: "sit" },
+            { shape: "glass_shower",  short: "Ducha Cristal",baseName: "Mampara de Ducha",        icon: "🚿", color: "#bae6fd" },
+            { shape: "vanity_mirror", short: "Lavamanos",    baseName: "Vanitory con Espejo",     icon: "🚰", color: "#f8fafc", interactType: "dishes" },
+            { shape: "toilet",        short: "Sanitario",    baseName: "Inodoro Moderno",         icon: "🚽", color: "#ffffff", interactType: "sit" },
+            { shape: "towel_rack",    short: "Toallero",     baseName: "Estante y Toallas",       icon: "🧴", color: "#f472b6" },
+            { shape: "rug_rect",      short: "Alfombra Baño",baseName: "Alfombra Antideslizante", icon: "🧶", color: "#a5f3fc", isRug: true }
+        ], ROOM_STYLES, ROOM_ADJS);
+
+        // 28 Animales con siluetas y partes 3D totalmente distintas entre sí + ojos
+        const ANIMAL_SPECIES = [
+            { id: "panda",      name: "Panda con Ojos",   icon: "🐼", body: 0xffffff, ear: 0x1e293b, scale: 1.0,  kind: "panda" },
+            { id: "dino",       name: "Dinosaurio Rex",   icon: "🦕", body: 0x4ade80, ear: 0x16a34a, scale: 1.15, kind: "dino" },
+            { id: "dino_pink",  name: "Dino Bebé Rosa",   icon: "🦖", body: 0xf472b6, ear: 0xdb2777, scale: 0.95, kind: "dino" },
+            { id: "giraffe",    name: "Jirafa Cuello",    icon: "🦒", body: 0xfacc15, ear: 0xb45309, scale: 1.25, kind: "giraffe" },
+            { id: "elephant",   name: "Elefante Trompa",  icon: "🐘", body: 0x94a3b8, ear: 0x64748b, scale: 1.22, kind: "elephant" },
+            { id: "flamingo",   name: "Flamenco Rosa",    icon: "🦩", body: 0xf472b6, ear: 0x1e293b, scale: 0.95, kind: "flamingo" },
+            { id: "turtle",     name: "Tortuga Caparazón",icon: "🐢", body: 0x15803d, ear: 0x84cc16, scale: 0.72, kind: "turtle" },
+            { id: "pig",        name: "Cerdito Rosado",   icon: "🐖", body: 0xf9a8d4, ear: 0xf472b6, scale: 0.85, kind: "pig" },
+            { id: "cow",        name: "Vaca Lechera",     icon: "🐄", body: 0xffffff, ear: 0x1e293b, scale: 1.1,  kind: "cow" },
+            { id: "sheep",      name: "Oveja Lanuda",     icon: "🐑", body: 0xf8fafc, ear: 0x334155, scale: 0.9,  kind: "sheep" },
+            { id: "horse",      name: "Caballo Marrón",   icon: "🐎", body: 0x92400e, ear: 0x451a03, scale: 1.2,  kind: "horse" },
+            { id: "unicorn",    name: "Unicornio Mágico", icon: "🦄", body: 0xffffff, ear: 0xf472b6, scale: 1.2,  kind: "unicorn" },
+            { id: "chicken",    name: "Gallina",          icon: "🐔", body: 0xffffff, ear: 0xef4444, scale: 0.65, kind: "bird" },
+            { id: "duck",       name: "Pato de Laguna",   icon: "🦆", body: 0x15803d, ear: 0xfacc15, scale: 0.65, kind: "bird" },
+            { id: "chick",      name: "Pollito",          icon: "🐤", body: 0xfacc15, ear: 0xf97316, scale: 0.5,  kind: "bird" },
+            { id: "owl",        name: "Búho Sabio",       icon: "🦉", body: 0x92400e, ear: 0xfacc15, scale: 0.68, kind: "bird" },
+            { id: "penguin",    name: "Pingüino",         icon: "🐧", body: 0x1e293b, ear: 0xf97316, scale: 0.72, kind: "penguin" },
+            { id: "rabbit",     name: "Conejo Blanco",    icon: "🐇", body: 0xffffff, ear: 0xfda4af, scale: 0.65, kind: "rabbit" },
+            { id: "dog",        name: "Perro Golden",     icon: "🐕", body: 0xfbbf24, ear: 0xd97706, scale: 0.85, kind: "dog" },
+            { id: "cat",        name: "Gatito Naranja",   icon: "🐈", body: 0xf97316, ear: 0xea580c, scale: 0.65, kind: "cat" },
+            { id: "fox",        name: "Zorro del Bosque", icon: "🦊", body: 0xea580c, ear: 0xffffff, scale: 0.8,  kind: "dog" },
+            { id: "bear",       name: "Oso Pardo",        icon: "🐻", body: 0x78350f, ear: 0x451a03, scale: 1.15, kind: "panda" },
+            { id: "frog",       name: "Rana Saltarina",   icon: "🐸", body: 0x22c55e, ear: 0xfacc15, scale: 0.55, kind: "turtle" },
+            { id: "butterfly",  name: "Mariposa Azul",    icon: "🦋", body: 0x38bdf8, ear: 0x1d4ed8, scale: 0.52, kind: "butterfly" },
+            { id: "bee",        name: "Abeja de Jardín",  icon: "🐝", body: 0xfacc15, ear: 0x1e293b, scale: 0.48, kind: "butterfly" },
+            { id: "fish_gold",  name: "Pez Dorado",       icon: "🐠", body: 0xf97316, ear: 0xfacc15, scale: 0.58, kind: "fish" },
+            { id: "dolphin",    name: "Delfín",           icon: "🐬", body: 0x38bdf8, ear: 0xffffff, scale: 0.95, kind: "fish" },
+            { id: "alpaca",     name: "Alpaca Suave",     icon: "🦙", body: 0xfde68a, ear: 0xd97706, scale: 1.1,  kind: "giraffe" }
+        ];
+        ANIMAL_SPECIES.forEach(sp => {
+            CATALOG.push({ id: `animal_${sp.id}`, cat: "animales", name: sp.name, icon: sp.icon, animalSpec: sp });
+        });
+
+        [
+            { id: "floating_heart", name: "Corazón Flotante", icon: "💖" },
+            { id: "custom_sign",    name: "Cartel de Casa",   icon: "🪧", interactiveText: "Nuestro Hogar 💕" },
+            { id: "secret_gift",    name: "Regalo Secreto",   icon: "🎁", interactiveText: "¡Te amo! Gracias por construir este hogar conmigo ❤️" }
+        ].forEach(x => CATALOG.push({ ...x, cat: "pareja" }));
+
+        // =========================================================================
+        // 4. ESTADO GLOBAL DEL MUNDO, RADIO, ALMACÉN Y MULTIJUGADOR
+        // =========================================================================
+        const STORAGE_KEY = "nuestra_casa_3d_vivo_v4";
+        const PEER_PREFIX = "casaviva3d-";
+        const CELL_SIZE = 2.0;
+        const FLOOR_HEIGHT = 2.7;
+
+        let worldState = {
+            roomCode: "",
+            isOnline: false,
+            myRole: "host",
+            biome: "grass",
+            bounds: { minX: -6, maxX: 6, minZ: -6, maxZ: 6 },
+            maxFloorCount: 3,
+            items: []
+        };
+
+        let uiState = {
+            myName: "Yo",
+            myGender: "chica",
+            myEmoji: "🐼",
+            myColor: "#10b981",
+            activeTool: "place",
+            activeCat: "terreno",
+            searchQuery: "",
+            selectedItemId: "tile_flower_grass",
+            selectedColorHex: null,
+            selectedPlacedUid: null,
+            currentRotation: 0,
+            currentLevel: 0,
+            roofMode: 0,
+            skyMode: "day",
+            firstPerson: false,
+            undoStack: []
+        };
+
+        let lifeState = {
+            posture: "walk",
+            outfitId: "romantic",
+            tvOn: false,
+            tvChannel: 0,
+            inventory: { crops: 2, fish: 1, water: 2, meals: 1 },
+            storage: { crops: 0, fish: 0, water: 0, meals: 0 },
+            picnicMealsPlaced: 0,
+            nearbyTarget: null,
+            activeFarmUid: null
+        };
+
+        let radioTracks = [
+            { id: "t1", title: "🎶 Brisa Romántica en Casa", url: null, freq: 261.63 },
+            { id: "t2", title: "☀️ Tarde de Picnic & Café", url: null, freq: 329.63 },
+            { id: "t3", title: "🌙 Noche de Estrellas", url: null, freq: 392.00 }
+        ];
+        let radioPlaying = false;
+        let currentRadioIndex = 0;
+        let customAudioEl = new Audio();
+        customAudioEl.loop = true;
+
+        // =========================================================================
+        // 5. MOTOR THREE.JS
+        // =========================================================================
+        let scene, camera, renderer;
+        let groundMesh, gridHelper, hoverGhostGroup, rainPointsGroup;
+        let placedMeshesMap = new Map();
+        let solidColliders = [];
+        let stairZones = [];
+        let animatedWaterMeshes = [];
+        let animatedAnimals = [];
+        let animatedParticles = [];
+        let dynamicNightLights = [];
+        let partnerAvatar3D = null;
+        let tvScreenCanvas, tvScreenCtx, tvScreenTexture;
+        let mirrorScreenCanvas, mirrorScreenCtx, mirrorScreenTexture;
+
+        const raycaster = new THREE.Raycaster();
+        const mouseNDC = new THREE.Vector2();
+
+        let orbit = {
+            target: new THREE.Vector3(0, 1.0, 0),
+            theta: Math.PI / 4,
+            phi: Math.PI / 3.1,
+            radius: 25,
+            isDragging: false,
+            isPanning: false,
+            prevX: 0,
+            prevY: 0,
+            pinchDist: 0
+        };
+
+        let fpState = {
+            yaw: 0,
+            pitch: 0,
+            currentFloor: 0,
+            eyeHeight: 1.55,
+            keys: {},
+            joyX: 0,
+            joyY: 0,
+            looking: false,
+            lastX: 0,
+            lastY: 0
+        };
+
+        function initTVAndMirrorCanvases() {
+            tvScreenCanvas = document.createElement("canvas");
+            tvScreenCanvas.width = 256;
+            tvScreenCanvas.height = 144;
+            tvScreenCtx = tvScreenCanvas.getContext("2d");
+            tvScreenTexture = new THREE.CanvasTexture(tvScreenCanvas);
+
+            mirrorScreenCanvas = document.createElement("canvas");
+            mirrorScreenCanvas.width = 256;
+            mirrorScreenCanvas.height = 256;
+            mirrorScreenCtx = mirrorScreenCanvas.getContext("2d");
+            mirrorScreenTexture = new THREE.CanvasTexture(mirrorScreenCanvas);
+            refreshMirrorTexture();
+        }
+
+        function refreshMirrorTexture() {
+            if (!mirrorScreenCtx) return;
+            const ctx = mirrorScreenCtx;
+            const g = ctx.createLinearGradient(0, 0, 0, 256);
+            g.addColorStop(0, "#e0f2fe");
+            g.addColorStop(1, "#dcfce7");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 256, 256);
+
+            const outfit = OUTFITS.find(o => o.id === lifeState.outfitId) || OUTFITS[0];
+            const genderEmoji = uiState.myGender === "chica" ? "👩" : (uiState.myGender === "chico" ? "👨" : "✨");
+
+            ctx.fillStyle = "#fde68a";
+            ctx.beginPath();
+            ctx.arc(128, 74, 34, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = outfit.color;
+            ctx.fillRect(78, 114, 100, 92);
+
+            ctx.font = "38px sans-serif";
+            ctx.fillText(genderEmoji, 107, 86);
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 14px sans-serif";
+            ctx.fillText(`${uiState.myName} · ${uiState.myGender.toUpperCase()}`, 44, 232);
+            mirrorScreenTexture.needsUpdate = true;
+        }
+
+        function updateTVScreenFrame(timeSec) {
+            if (!tvScreenCtx) return;
+            const w = 256, h = 144;
+            if (!lifeState.tvOn) {
+                tvScreenCtx.fillStyle = "#090d16";
+                tvScreenCtx.fillRect(0, 0, w, h);
+                tvScreenTexture.needsUpdate = true;
+                return;
+            }
+            const ch = lifeState.tvChannel % 4;
+            if (ch === 0) {
+                tvScreenCtx.fillStyle = "#fb7185";
+                tvScreenCtx.fillRect(0, 0, w, h);
+                tvScreenCtx.fillStyle = "#ffffff";
+                tvScreenCtx.font = "bold 16px sans-serif";
+                tvScreenCtx.fillText("💖 CANAL PAREJA TV", 32, 38);
+                tvScreenCtx.font = "28px sans-serif";
+                tvScreenCtx.fillText("❤️ 🐼 🦕", 80 + Math.sin(timeSec * 3) * 42, 92);
+            } else if (ch === 1) {
+                tvScreenCtx.fillStyle = "#fef3c7";
+                tvScreenCtx.fillRect(0, 0, w, h);
+                tvScreenCtx.fillStyle = "#b45309";
+                tvScreenCtx.font = "bold 16px sans-serif";
+                tvScreenCtx.fillText("🍳 COCINA & PICNIC", 32, 36);
+                tvScreenCtx.font = "30px sans-serif";
+                tvScreenCtx.fillText("🍓 🍕 🍰", 64 + Math.sin(timeSec * 2) * 24, 96);
+            } else if (ch === 2) {
+                tvScreenCtx.fillStyle = "#0284c7";
+                tvScreenCtx.fillRect(0, 0, w, h);
+                tvScreenCtx.fillStyle = "#bae6fd";
+                tvScreenCtx.font = "bold 16px sans-serif";
+                tvScreenCtx.fillText("🐠 LAGUNA & RÍOS", 38, 36);
+                tvScreenCtx.font = "26px sans-serif";
+                tvScreenCtx.fillText("🐠  🐟  🐬", ((timeSec * 45) % 240) - 40, 92);
+            } else {
+                tvScreenCtx.fillStyle = "#1e1b4b";
+                tvScreenCtx.fillRect(0, 0, w, h);
+                tvScreenCtx.fillStyle = "#a78bfa";
+                tvScreenCtx.font = "bold 16px sans-serif";
+                tvScreenCtx.fillText("🌧️ CLIMA & MÚSICA", 34, 36);
+                tvScreenCtx.fillStyle = "#34d399";
+                tvScreenCtx.fillRect(45 + Math.sin(timeSec * 5) * 30, 74, 28, 28);
+            }
+            tvScreenTexture.needsUpdate = true;
+        }
+
+        function initRainSystem() {
+            rainPointsGroup = new THREE.Group();
+            const count = 400;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                pos[i * 3] = (Math.random() - 0.5) * 34;
+                pos[i * 3 + 1] = Math.random() * 18;
+                pos[i * 3 + 2] = (Math.random() - 0.5) * 34;
+            }
+            geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.16, transparent: true, opacity: 0.72 });
+            rainPointsGroup.add(new THREE.Points(geo, mat));
+            rainPointsGroup.visible = false;
+            scene.add(rainPointsGroup);
+        }
+
+        function initThreeScene() {
+            initTVAndMirrorCanvases();
+            const container = document.getElementById("threeCanvasContainer");
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0x87ceeb, 0.0085);
+
+            camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 300);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x445544, 0.82);
+            hemiLight.name = "hemiLight";
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.05);
+            dirLight.name = "sunLight";
+            dirLight.position.set(22, 34, 18);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            const d = 28;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            rebuildTerrainPlatform();
+            initRainSystem();
+
+            hoverGhostGroup = new THREE.Group();
+            const ghostMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.45 });
+            hoverGhostGroup.add(new THREE.Mesh(new THREE.BoxGeometry(CELL_SIZE * 0.96, 0.14, CELL_SIZE * 0.96), ghostMat));
+            hoverGhostGroup.visible = false;
+            scene.add(hoverGhostGroup);
+
+            partnerAvatar3D = new THREE.Group();
+            const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.75, 24), new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide }));
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.05;
+            partnerAvatar3D.add(ring);
+            const pin = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 16), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+            pin.rotation.x = Math.PI;
+            pin.position.y = 1.05;
+            partnerAvatar3D.add(pin);
+            partnerAvatar3D.visible = false;
+            scene.add(partnerAvatar3D);
+
+            updateOrbitCamera();
+            bindPointerAndKeyboardEvents();
+            animateLoop();
+        }
+
+        function rebuildTerrainPlatform() {
+            if (groundMesh) scene.remove(groundMesh);
+            if (gridHelper) scene.remove(gridHelper);
+
+            const b = worldState.bounds;
+            const width = (b.maxX - b.minX + 1) * CELL_SIZE;
+            const depth = (b.maxZ - b.minZ + 1) * CELL_SIZE;
+            const centerX = ((b.minX + b.maxX) / 2) * CELL_SIZE;
+            const centerZ = ((b.minZ + b.maxZ) / 2) * CELL_SIZE;
+            const biomeCfg = BIOMES[worldState.biome] || BIOMES.grass;
+
+            groundMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(width, 0.8, depth),
+                new THREE.MeshStandardMaterial({ color: biomeCfg.ground, roughness: 0.85 })
+            );
+            groundMesh.position.set(centerX, -0.4, centerZ);
+            groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
+
+            const linesGeo = new THREE.BufferGeometry();
+            const pts = [];
+            const startX = (b.minX - 0.5) * CELL_SIZE;
+            const endX = (b.maxX + 0.5) * CELL_SIZE;
+            const startZ = (b.minZ - 0.5) * CELL_SIZE;
+            const endZ = (b.maxZ + 0.5) * CELL_SIZE;
+            const yLine = uiState.currentLevel * FLOOR_HEIGHT + 0.018;
+
+            for (let gx = b.minX; gx <= b.maxX + 1; gx++) {
+                const x = (gx - 0.5) * CELL_SIZE;
+                pts.push(x, yLine, startZ, x, yLine, endZ);
+            }
+            for (let gz = b.minZ; gz <= b.maxZ + 1; gz++) {
+                const z = (gz - 0.5) * CELL_SIZE;
+                pts.push(startX, yLine, z, endX, yLine, z);
+            }
+            linesGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+            gridHelper = new THREE.LineSegments(linesGeo, new THREE.LineBasicMaterial({ color: biomeCfg.grid, transparent: true, opacity: 0.35 }));
+            scene.add(gridHelper);
+        }
+
+        // =========================================================================
+        // 6. MALLAS 3D ÚNICAS POR ESPECIE ANIMAL, RÍOS EN CURVA/CRUCE Y CASCADA ↓
+        // =========================================================================
+        function stdMat(hex, roughness = 0.65, metalness = 0.05) {
+            return new THREE.MeshStandardMaterial({ color: hex, roughness, metalness });
+        }
+
+        function addPart(group, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, paintable = true) {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.set(x, y, z);
+            m.rotation.set(rx, ry, rz);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            if (paintable) m.userData.paintable = true;
+            group.add(m);
+            return m;
+        }
+
+        function createAnimatedWaterPlane(w, d, y = 0.12) {
+            const geo = new THREE.PlaneGeometry(w, d, 8, 8);
+            geo.rotateX(-Math.PI / 2);
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.22,
+                roughness: 0.15,
+                metalness: 0.25,
+                transparent: true,
+                opacity: 0.88
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.y = y;
+            animatedWaterMeshes.push({ mesh, baseY: y, phase: Math.random() * 6 });
+            return mesh;
+        }
+
+        function buildAnimalMeshWithEyes(spec, baseWorldPos) {
+            const g = new THREE.Group();
+            const sc = spec.scale || 1;
+            const bodyMat = stdMat(spec.body);
+            const earMat = stdMat(spec.ear);
+
+            if (spec.kind === "giraffe") {
+                addPart(g, new THREE.BoxGeometry(0.45 * sc, 0.42 * sc, 0.85 * sc), bodyMat, 0, 0.62 * sc, 0);
+                addPart(g, new THREE.BoxGeometry(0.24 * sc, 0.95 * sc, 0.26 * sc), bodyMat, 0, 1.15 * sc, 0.32 * sc, 0.22, 0, 0);
+                addPart(g, new THREE.BoxGeometry(0.32 * sc, 0.28 * sc, 0.42 * sc), bodyMat, 0, 1.62 * sc, 0.45 * sc);
+                addPart(g, new THREE.CylinderGeometry(0.04 * sc, 0.04 * sc, 0.22 * sc), earMat, -0.1 * sc, 1.82 * sc, 0.4 * sc, 0, 0, 0, false);
+                addPart(g, new THREE.CylinderGeometry(0.04 * sc, 0.04 * sc, 0.22 * sc), earMat,  0.1 * sc, 1.82 * sc, 0.4 * sc, 0, 0, 0, false);
+            } else if (spec.kind === "elephant") {
+                addPart(g, new THREE.SphereGeometry(0.55 * sc, 14, 14), bodyMat, 0, 0.6 * sc, 0);
+                addPart(g, new THREE.SphereGeometry(0.36 * sc, 14, 14), bodyMat, 0, 0.82 * sc, 0.45 * sc);
+                addPart(g, new THREE.BoxGeometry(0.12 * sc, 0.55 * sc, 0.42 * sc), earMat, -0.44 * sc, 0.85 * sc, 0.35 * sc, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(0.12 * sc, 0.55 * sc, 0.42 * sc), earMat,  0.44 * sc, 0.85 * sc, 0.35 * sc, 0, 0, 0, false);
+                addPart(g, new THREE.CylinderGeometry(0.1 * sc, 0.07 * sc, 0.65 * sc), bodyMat, 0, 0.58 * sc, 0.78 * sc, 0.75, 0, 0, false);
+            } else if (spec.kind === "dino") {
+                addPart(g, new THREE.SphereGeometry(0.46 * sc, 14, 14), bodyMat, 0, 0.52 * sc, 0);
+                addPart(g, new THREE.BoxGeometry(0.34 * sc, 0.36 * sc, 0.55 * sc), bodyMat, 0, 1.02 * sc, 0.28 * sc);
+                addPart(g, new THREE.ConeGeometry(0.24 * sc, 0.85 * sc, 8), bodyMat, 0, 0.42 * sc, -0.58 * sc, -1.25, 0, 0);
+                [0.85, 0.62, 0.38].forEach((sy, idx) => {
+                    addPart(g, new THREE.ConeGeometry(0.12 * sc, 0.24 * sc, 5), earMat, 0, sy * sc, (-0.1 - idx * 0.22) * sc, 0, 0, 0, false);
+                });
+            } else if (spec.kind === "flamingo") {
+                addPart(g, new THREE.SphereGeometry(0.34 * sc, 12, 12), bodyMat, 0, 0.75 * sc, 0);
+                addPart(g, new THREE.CylinderGeometry(0.08 * sc, 0.1 * sc, 0.65 * sc), bodyMat, 0, 1.15 * sc, 0.22 * sc);
+                addPart(g, new THREE.SphereGeometry(0.18 * sc, 10, 10), bodyMat, 0, 1.48 * sc, 0.28 * sc);
+                addPart(g, new THREE.CylinderGeometry(0.03 * sc, 0.03 * sc, 0.65 * sc), earMat, -0.1 * sc, 0.32 * sc, 0, 0, 0, 0, false);
+                addPart(g, new THREE.CylinderGeometry(0.03 * sc, 0.03 * sc, 0.65 * sc), earMat,  0.1 * sc, 0.32 * sc, 0, 0, 0, 0, false);
+            } else if (spec.kind === "turtle") {
+                addPart(g, new THREE.SphereGeometry(0.48 * sc, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), earMat, 0, 0.28 * sc, 0);
+                addPart(g, new THREE.SphereGeometry(0.22 * sc, 12, 12), bodyMat, 0, 0.36 * sc, 0.52 * sc);
+            } else if (spec.kind === "bird" || spec.kind === "penguin") {
+                addPart(g, new THREE.SphereGeometry(0.36 * sc, 12, 12), bodyMat, 0, 0.44 * sc, 0);
+                addPart(g, new THREE.SphereGeometry(0.25 * sc, 12, 12), bodyMat, 0, 0.8 * sc, 0.2 * sc);
+                addPart(g, new THREE.ConeGeometry(0.08 * sc, 0.25 * sc, 6), stdMat(0xf97316), 0, 0.78 * sc, 0.46 * sc, Math.PI / 2, 0, 0, false);
+            } else if (spec.kind === "fish") {
+                addPart(g, new THREE.SphereGeometry(0.32 * sc, 12, 12), bodyMat, 0, 0.36 * sc, 0);
+                addPart(g, new THREE.ConeGeometry(0.22 * sc, 0.42 * sc, 6), earMat, 0, 0.36 * sc, -0.45 * sc, -Math.PI / 2, 0, 0, false);
+            } else if (spec.kind === "butterfly") {
+                addPart(g, new THREE.CylinderGeometry(0.05 * sc, 0.05 * sc, 0.42 * sc), earMat, 0, 0.75 * sc, 0, Math.PI / 2, 0, 0);
+                addPart(g, new THREE.BoxGeometry(0.45 * sc, 0.04 * sc, 0.36 * sc), bodyMat, -0.26 * sc, 0.78 * sc, 0, 0, 0, 0.35);
+                addPart(g, new THREE.BoxGeometry(0.45 * sc, 0.04 * sc, 0.36 * sc), bodyMat,  0.26 * sc, 0.78 * sc, 0, 0, 0, -0.35);
+            } else if (spec.kind === "rabbit") {
+                addPart(g, new THREE.SphereGeometry(0.35 * sc, 12, 12), bodyMat, 0, 0.38 * sc, 0);
+                addPart(g, new THREE.SphereGeometry(0.26 * sc, 12, 12), bodyMat, 0, 0.74 * sc, 0.22 * sc);
+                addPart(g, new THREE.BoxGeometry(0.09 * sc, 0.45 * sc, 0.12 * sc), earMat, -0.12 * sc, 1.08 * sc, 0.2 * sc, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(0.09 * sc, 0.45 * sc, 0.12 * sc), earMat,  0.12 * sc, 1.08 * sc, 0.2 * sc, 0, 0, 0, false);
+            } else if (spec.kind === "unicorn" || spec.kind === "horse") {
+                addPart(g, new THREE.BoxGeometry(0.48 * sc, 0.46 * sc, 0.9 * sc), bodyMat, 0, 0.56 * sc, 0);
+                addPart(g, new THREE.BoxGeometry(0.26 * sc, 0.55 * sc, 0.3 * sc), bodyMat, 0, 0.95 * sc, 0.38 * sc, 0.25, 0, 0);
+                addPart(g, new THREE.BoxGeometry(0.28 * sc, 0.26 * sc, 0.46 * sc), bodyMat, 0, 1.18 * sc, 0.52 * sc);
+                if (spec.kind === "unicorn") {
+                    addPart(g, new THREE.ConeGeometry(0.06 * sc, 0.32 * sc, 8), stdMat(0xfacc15), 0, 1.42 * sc, 0.56 * sc, 0.3, 0, 0, false);
+                }
+            } else {
+                // Panda, Vaca, Cerdo, Oveja, Perro, Gato
+                addPart(g, new THREE.BoxGeometry(0.56 * sc, 0.48 * sc, 0.82 * sc), bodyMat, 0, 0.48 * sc, 0);
+                addPart(g, new THREE.SphereGeometry(0.32 * sc, 14, 14), bodyMat, 0, 0.84 * sc, 0.36 * sc);
+                addPart(g, new THREE.SphereGeometry(0.11 * sc, 10, 10), earMat, -0.22 * sc, 1.1 * sc, 0.32 * sc, 0, 0, 0, false);
+                addPart(g, new THREE.SphereGeometry(0.11 * sc, 10, 10), earMat,  0.22 * sc, 1.1 * sc, 0.32 * sc, 0, 0, 0, false);
+                if (spec.kind === "pig") {
+                    addPart(g, new THREE.CylinderGeometry(0.12 * sc, 0.12 * sc, 0.12 * sc, 12), earMat, 0, 0.78 * sc, 0.66 * sc, Math.PI / 2, 0, 0, false);
+                } else if (spec.kind === "cow") {
+                    addPart(g, new THREE.BoxGeometry(0.25 * sc, 0.22 * sc, 0.32 * sc), earMat, 0.18 * sc, 0.55 * sc, 0, 0, 0, 0, false);
+                }
+            }
+
+            // Ojos grandes expresivos en todos los animales
+            const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const eyePupilMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+            const headY = spec.kind === "giraffe" ? 1.65 * sc : (spec.kind === "flamingo" ? 1.5 * sc : (spec.kind === "turtle" ? 0.42 * sc : 0.88 * sc));
+            const headZ = spec.kind === "giraffe" ? 0.62 * sc : (spec.kind === "elephant" ? 0.76 * sc : 0.6 * sc);
+
+            const eyeLids = [];
+            [-0.12 * sc, 0.12 * sc].forEach(ex => {
+                const ew = new THREE.Mesh(new THREE.SphereGeometry(0.075 * sc, 10, 10), eyeWhiteMat);
+                ew.position.set(ex, headY, headZ);
+                g.add(ew);
+                const ep = new THREE.Mesh(new THREE.SphereGeometry(0.044 * sc, 10, 10), eyePupilMat);
+                ep.position.set(ex, headY, headZ + 0.04 * sc);
+                g.add(ep);
+                eyeLids.push(ew);
+            });
+
+            if (spec.kind !== "bird" && spec.kind !== "penguin" && spec.kind !== "fish" && spec.kind !== "butterfly" && spec.kind !== "flamingo") {
+                [[-0.22, -0.26], [0.22, -0.26], [-0.22, 0.26], [0.22, 0.26]].forEach(([lx, lz]) => {
+                    addPart(g, new THREE.CylinderGeometry(0.07 * sc, 0.07 * sc, 0.28 * sc), earMat, lx * sc, 0.14 * sc, lz * sc, 0, 0, 0, false);
+                });
+            }
+
+            animatedAnimals.push({
+                group: g,
+                kind: spec.kind,
+                eyeMeshes: eyeLids,
+                homeX: baseWorldPos.x,
+                homeZ: baseWorldPos.z,
+                level: baseWorldPos.level || 0,
+                baseY: baseWorldPos.y,
+                angle: Math.random() * Math.PI * 2
+            });
+            return g;
+        }
+
+        function build3DPieceMesh(item) {
+            const g = new THREE.Group();
+            const id = item.typeId;
+            const def = CATALOG.find(c => c.id === id) || {};
+            const S = CELL_SIZE;
+            const H = FLOOR_HEIGHT;
+
+            if (id === "tile_flower_grass") {
+                addPart(g, new THREE.BoxGeometry(S * 0.99, 0.07, S * 0.99), stdMat(0x40916c), 0, 0.035, 0);
+                [[-0.45, -0.4], [0.42, 0.35], [-0.2, 0.52], [0.5, -0.45]].forEach(([fx, fz], i) => {
+                    addPart(g, new THREE.SphereGeometry(0.1, 8, 8), stdMat([0xf43f5e, 0xfacc15, 0xffffff, 0xc084fc][i]), fx, 0.11, fz, 0, 0, 0, false);
+                });
+            } else if (id === "tile_garden_soil") {
+                addPart(g, new THREE.BoxGeometry(S * 0.98, 0.12, S * 0.98), stdMat(0x5c3a21), 0, 0.06, 0);
+                [-0.5, 0, 0.5].forEach(sz => addPart(g, new THREE.BoxGeometry(S * 0.88, 0.06, 0.24), stdMat(0x3f2311), 0, 0.13, sz, 0, 0, 0, false));
+                if (item.cropId && item.plantedAt) {
+                    const seedInfo = SEEDS.find(s => s.id === item.cropId) || SEEDS[0];
+                    const elapsed = (Date.now() - item.plantedAt) / 1000;
+                    const progress = Math.min(1, Math.max(0.18, elapsed / 5.0));
+                    [-0.45, 0.45].forEach(px => {
+                        [-0.45, 0.45].forEach(pz => {
+                            addPart(g, new THREE.CylinderGeometry(0.05, 0.07, 0.55 * progress), stdMat(0x16a34a), px, 0.15 + 0.27 * progress, pz, 0, 0, 0, false);
+                            if (progress >= 0.95) {
+                                addPart(g, new THREE.SphereGeometry(0.18, 10, 10), stdMat(seedInfo.color), px, 0.68, pz, 0, 0, 0, false);
+                            }
+                        });
+                    });
+                }
+            } else if (id.startsWith("tile_river_")) {
+                addPart(g, new THREE.BoxGeometry(S * 0.99, 0.08, S * 0.99), stdMat(0x40916c), 0, 0.04, 0);
+                if (id === "tile_river_straight") {
+                    g.add(createAnimatedWaterPlane(1.14, S * 0.99, 0.095));
+                } else if (id === "tile_river_curve") {
+                    const w1 = createAnimatedWaterPlane(1.14, 1.56, 0.095);
+                    w1.position.set(0, 0.095, -0.22);
+                    g.add(w1);
+                    const w2 = createAnimatedWaterPlane(1.56, 1.14, 0.098);
+                    w2.position.set(0.22, 0.098, 0);
+                    g.add(w2);
+                } else if (id === "tile_river_t") {
+                    const w1 = createAnimatedWaterPlane(S * 0.99, 1.14, 0.095);
+                    w1.position.set(0, 0.095, -0.2);
+                    g.add(w1);
+                    const w2 = createAnimatedWaterPlane(1.14, 1.2, 0.098);
+                    w2.position.set(0, 0.098, 0.4);
+                    g.add(w2);
+                } else if (id === "tile_river_cross") {
+                    g.add(createAnimatedWaterPlane(1.14, S * 0.99, 0.095));
+                    g.add(createAnimatedWaterPlane(S * 0.99, 1.14, 0.099));
+                } else if (id === "tile_river_mouth") {
+                    const w1 = createAnimatedWaterPlane(1.14, 1.1, 0.095);
+                    w1.position.set(0, 0.095, -0.45);
+                    g.add(w1);
+                    const w2 = createAnimatedWaterPlane(1.75, 1.1, 0.098);
+                    w2.position.set(0, 0.098, 0.45);
+                    g.add(w2);
+                }
+            } else if (id === "tile_wood_deck") {
+                for (let i = -2; i <= 2; i++) addPart(g, new THREE.BoxGeometry(S * 0.98, 0.09, S * 0.17), stdMat(i % 2 === 0 ? 0xb45309 : 0x92400e), 0, 0.045, i * 0.38);
+            } else if (id === "tile_stone_path") {
+                addPart(g, new THREE.BoxGeometry(S * 0.98, 0.05, S * 0.98), stdMat(0x84a98c), 0, 0.025, 0, 0, 0, 0, false);
+                [[-0.4, -0.35], [0.35, -0.3], [-0.25, 0.38], [0.38, 0.36]].forEach(([sx, sz]) => addPart(g, new THREE.CylinderGeometry(0.34, 0.36, 0.09, 7), stdMat(0x94a3b8), sx, 0.05, sz));
+            } else if (id === "tile_brick_path") {
+                addPart(g, new THREE.BoxGeometry(S * 0.99, 0.08, S * 0.99), stdMat(0xb91c1c), 0, 0.04, 0);
+            } else if (id === "tile_marble") {
+                addPart(g, new THREE.BoxGeometry(S * 0.99, 0.08, S * 0.99), stdMat(0xf8fafc, 0.2, 0.15), 0, 0.04, 0);
+            } else if (def.isFence) {
+                const col = id === "fence_wood" ? 0xf8fafc : (id === "fence_stone" ? 0x64748b : 0x92400e);
+                addPart(g, new THREE.BoxGeometry(S, 0.12, 0.12), stdMat(col), 0, 0.35, 0);
+                addPart(g, new THREE.BoxGeometry(S, 0.12, 0.12), stdMat(col), 0, 0.78, 0);
+                [-0.75, -0.25, 0.25, 0.75].forEach(fx => addPart(g, new THREE.BoxGeometry(0.14, 0.98, 0.14), stdMat(col), fx, 0.49, 0));
+            } else if (id === "mountain_waterfall_2x2") {
+                const off = S * 0.5;
+                addPart(g, new THREE.ConeGeometry(S * 1.15, 3.6, 8), stdMat(0x64748b), off, 1.8, off);
+                addPart(g, new THREE.ConeGeometry(S * 0.46, 1.2, 8), stdMat(0xf8fafc), off, 3.05, off, 0, 0, 0, false);
+                // Cascada cayendo HACIA ABAJO desde arriba hasta la base
+                const fallMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, transparent: true, opacity: 0.9 });
+                const fall = addPart(g, new THREE.BoxGeometry(0.76, 2.75, 0.22), fallMat, off, 1.48, off + 0.92, 0.26, 0, 0, false);
+                animatedWaterMeshes.push({ mesh: fall, baseY: 1.48, phase: 0, isCascade: true });
+                const basePool = createAnimatedWaterPlane(1.5, 1.1, 0.12);
+                basePool.position.set(off, 0.12, off + 1.35);
+                g.add(basePool);
+            } else if (id === "volcano_fire_2x2") {
+                const off = S * 0.5;
+                addPart(g, new THREE.CylinderGeometry(0.75, S * 1.18, 3.4, 9), stdMat(0x3f2e21), off, 1.7, off);
+                const lava = addPart(g, new THREE.CylinderGeometry(0.68, 0.68, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.1 }), off, 3.35, off, 0, 0, 0, false);
+                animatedParticles.push({ mesh: lava, kind: "lava", baseY: 3.35 });
+                for (let i = 0; i < 4; i++) {
+                    const spark = addPart(g, new THREE.ConeGeometry(0.24, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf97316, emissiveIntensity: 1.2 }), off + (i - 1.5) * 0.22, 3.75, off, 0, 0, 0, false);
+                    animatedParticles.push({ mesh: spark, kind: "fireSpark", baseY: 3.65, phase: i * 1.4 });
+                }
+            } else if (id === "lagoon_water_2x2") {
+                const off = S * 0.5;
+                addPart(g, new THREE.BoxGeometry(S * 1.98, 0.12, S * 1.98), stdMat(0xfde68a), off, 0.06, off);
+                const lagWater = createAnimatedWaterPlane(S * 1.72, S * 1.72, 0.16);
+                lagWater.position.set(off, 0.16, off);
+                g.add(lagWater);
+                for (let f = 0; f < 3; f++) {
+                    const fish = addPart(g, new THREE.ConeGeometry(0.11, 0.34, 6), stdMat(f % 2 === 0 ? 0xf97316 : 0x38bdf8), off, 0.22, off, 0, 0, Math.PI / 2, false);
+                    animatedParticles.push({ mesh: fish, kind: "swimFish", cx: off, cz: off, phase: f * 2.1 });
+                }
+            } else if (id === "picnic_blanket") {
+                addPart(g, new THREE.BoxGeometry(1.75, 0.04, 1.55), stdMat(0xf43f5e), 0, 0.08, 0);
+                addPart(g, new THREE.BoxGeometry(1.35, 0.045, 1.15), stdMat(0xffffff), 0, 0.085, 0, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(0.45, 0.28, 0.32), stdMat(0xb45309), -0.45, 0.22, -0.25, 0, 0, 0, false);
+                if (lifeState.picnicMealsPlaced > 0) {
+                    addPart(g, new THREE.CylinderGeometry(0.24, 0.22, 0.06, 14), stdMat(0xfacc15), 0.25, 0.13, 0.15, 0, 0, 0, false);
+                }
+            } else if (id === "party_radio") {
+                addPart(g, new THREE.BoxGeometry(1.15, 0.58, 0.42), stdMat(0xdc2626), 0, 0.29, 0);
+                addPart(g, new THREE.CylinderGeometry(0.18, 0.18, 0.06, 14), stdMat(0x1e293b), -0.28, 0.29, 0.22, Math.PI / 2, 0, 0, false);
+                addPart(g, new THREE.CylinderGeometry(0.18, 0.18, 0.06, 14), stdMat(0x1e293b),  0.28, 0.29, 0.22, Math.PI / 2, 0, 0, false);
+            } else if (id === "storage_chest") {
+                addPart(g, new THREE.BoxGeometry(1.15, 0.65, 0.72), stdMat(0x92400e), 0, 0.325, 0);
+                addPart(g, new THREE.BoxGeometry(1.2, 0.14, 0.76), stdMat(0xb45309), 0, 0.68, 0, 0, 0, 0, false);
+            } else if (id === "pool_module") {
+                addPart(g, new THREE.BoxGeometry(S * 0.98, 0.1, S * 0.98), stdMat(0xe2e8f0), 0, 0.05, 0);
+                g.add(createAnimatedWaterPlane(S * 0.9, S * 0.9, 0.13));
+            } else if (id === "fountain") {
+                // Fuente sin parpadeo: base piedra hasta y=0.34 y agua elevada en y=0.39
+                addPart(g, new THREE.CylinderGeometry(0.88, 0.95, 0.34, 18), stdMat(0x94a3b8), 0, 0.17, 0);
+                g.add(createAnimatedWaterPlane(1.42, 1.42, 0.39));
+                addPart(g, new THREE.CylinderGeometry(0.16, 0.22, 0.95, 12), stdMat(0x64748b), 0, 0.55, 0);
+                const jet = addPart(g, new THREE.SphereGeometry(0.24, 10, 10), stdMat(0xbae6fd), 0, 1.14, 0, 0, 0, 0, false);
+                animatedParticles.push({ mesh: jet, kind: "fountain", baseY: 1.14 });
+            } else if (id.startsWith("tree_")) {
+                addPart(g, new THREE.CylinderGeometry(0.2, 0.28, 1.35), stdMat(0x78350f), 0, 0.675, 0, 0, 0, 0, false);
+                const crownCol = id === "tree_cherry" ? 0xf9a8d4 : (id === "tree_pine" ? 0x15803d : 0x22c55e);
+                if (id === "tree_pine") {
+                    addPart(g, new THREE.ConeGeometry(0.95, 1.3, 10), stdMat(crownCol), 0, 1.4, 0);
+                    addPart(g, new THREE.ConeGeometry(0.7, 1.1, 10), stdMat(crownCol), 0, 2.1, 0);
+                } else {
+                    addPart(g, new THREE.SphereGeometry(0.95, 14, 14), stdMat(crownCol), 0, 1.85, 0);
+                }
+            } else if (id === "flower_bush") {
+                addPart(g, new THREE.SphereGeometry(0.58, 12, 12), stdMat(0x16a34a), 0, 0.45, 0);
+                [[-0.28, 0.68, 0.32], [0.3, 0.62, -0.22], [0, 0.9, 0.1]].forEach(([x, y, z], i) => {
+                    addPart(g, new THREE.SphereGeometry(0.13, 8, 8), stdMat([0xf43f5e, 0xfacc15, 0xf472b6][i]), x, y, z, 0, 0, 0, false);
+                });
+            } else if (id === "bbq_grill") {
+                addPart(g, new THREE.BoxGeometry(1.1, 0.88, 0.65), stdMat(0x334155), 0, 0.44, 0);
+                addPart(g, new THREE.CylinderGeometry(0.32, 0.32, 1.05, 12, 1, false, 0, Math.PI), stdMat(0x1e293b), 0, 0.92, -0.1, 0, 0, Math.PI / 2);
+            } else if (id === "swing_bench") {
+                addPart(g, new THREE.BoxGeometry(0.1, 1.9, 0.1), stdMat(0x78350f), -0.82, 0.95, 0, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(0.1, 1.9, 0.1), stdMat(0x78350f), 0.82, 0.95, 0, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(1.85, 0.12, 0.14), stdMat(0x78350f), 0, 1.88, 0, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(1.15, 0.1, 0.48), stdMat(0xf472b6), 0, 0.55, 0);
+            } else if (id === "street_lamp") {
+                addPart(g, new THREE.CylinderGeometry(0.06, 0.12, 2.1), stdMat(0x1e293b), 0, 1.05, 0);
+                const bulb = addPart(g, new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.5 }), 0, 2.22, 0);
+                bulb.userData.isLampGlow = true;
+                const pt = new THREE.PointLight(0xfde047, 0, 10);
+                pt.position.set(0, 2.2, 0);
+                g.add(pt);
+                dynamicNightLights.push(pt);
+            } else if (def.isEdgeWall) {
+                const edgeZ = -S * 0.44;
+                if (id === "wall_edge_glass") {
+                    const gl = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.42, roughness: 0.1 });
+                    addPart(g, new THREE.BoxGeometry(S, H, 0.1), gl, 0, H / 2, edgeZ, 0, 0, 0, false);
+                    addPart(g, new THREE.BoxGeometry(S, 0.14, 0.2), stdMat(0x334155), 0, 0.07, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(S, 0.14, 0.2), stdMat(0x334155), 0, H - 0.07, edgeZ);
+                } else if (id === "door_edge_wood") {
+                    addPart(g, new THREE.BoxGeometry(0.42, H, 0.22), stdMat(0xf8fafc), -0.79, H / 2, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(0.42, H, 0.22), stdMat(0xf8fafc),  0.79, H / 2, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(S, 0.45, 0.22), stdMat(0xf8fafc), 0, H - 0.225, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(1.1, H - 0.45, 0.12), stdMat(0xb45309), -0.52, (H - 0.45) / 2, edgeZ + 0.48, 0, 1.3, 0);
+                } else if (id.startsWith("win_edge_")) {
+                    addPart(g, new THREE.BoxGeometry(S, 0.85, 0.22), stdMat(0xf8fafc), 0, 0.425, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(S, 0.45, 0.22), stdMat(0xf8fafc), 0, H - 0.225, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(0.24, H - 1.3, 0.22), stdMat(0xf8fafc), -0.88, 1.5, edgeZ);
+                    addPart(g, new THREE.BoxGeometry(0.24, H - 1.3, 0.22), stdMat(0xf8fafc),  0.88, 1.5, edgeZ);
+                    const winGl = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0xfef08a, emissiveIntensity: 0, transparent: true, opacity: 0.46 });
+                    const gm = addPart(g, new THREE.BoxGeometry(1.52, H - 1.3, 0.08), winGl, 0, 1.5, edgeZ, 0, 0, 0, false);
+                    gm.userData.isWindowGlass = true;
+                } else {
+                    const wallCols = { wall_edge_white: 0xf8fafc, wall_edge_brick: 0xb91c1c, wall_edge_wood: 0x92400e, wall_edge_stone: 0x64748b };
+                    addPart(g, new THREE.BoxGeometry(S, H, 0.22), stdMat(wallCols[id] || 0xf8fafc), 0, H / 2, edgeZ);
+                }
+            } else if (id === "floor_slab") {
+                addPart(g, new THREE.BoxGeometry(S, 0.2, S), stdMat(0xe2e8f0), 0, 0.1, 0);
+            } else if (def.isStair) {
+                const steps = 8;
+                for (let i = 0; i < steps; i++) {
+                    const sh = (H / steps) * (i + 1);
+                    const sz = S / steps;
+                    const stepCol = id === "stairs_modern" ? 0xf8fafc : (id === "stairs_spiral" ? 0x64748b : 0xb45309);
+                    const ang = id === "stairs_spiral" ? (i * 0.32) : 0;
+                    addPart(g, new THREE.BoxGeometry(S * 0.86, id === "stairs_modern" ? 0.14 : sh, sz), stdMat(stepCol), 0, id === "stairs_modern" ? sh - 0.07 : sh / 2, -S / 2 + sz * (i + 0.5), 0, ang, 0);
+                }
+            } else if (def.isRoof) {
+                if (id === "roof_gable_2") {
+                    const shape = new THREE.Shape();
+                    shape.moveTo(-S * 0.54, 0);
+                    shape.lineTo(S * 0.54, 0);
+                    shape.lineTo(0, 1.25);
+                    shape.closePath();
+                    const ext = new THREE.ExtrudeGeometry(shape, { depth: S * 1.06, bevelEnabled: false });
+                    ext.translate(0, 0, -S * 0.53);
+                    addPart(g, ext, stdMat(0x991b1b), 0, 0, 0);
+                } else if (id === "roof_hip_4") {
+                    addPart(g, new THREE.CylinderGeometry(0.35, S * 0.76, 1.2, 4), stdMat(0xc2410c), 0, 0.6, 0, 0, Math.PI / 4, 0);
+                } else if (id === "roof_flat_terrace") {
+                    addPart(g, new THREE.BoxGeometry(S * 1.04, 0.22, S * 1.04), stdMat(0xe2e8f0), 0, 0.11, 0);
+                    addPart(g, new THREE.BoxGeometry(S * 1.04, 0.35, 0.1), stdMat(0x64748b), 0, 0.38, S * 0.48);
+                } else if (id === "roof_shed_slope") {
+                    const shape = new THREE.Shape();
+                    shape.moveTo(-S * 0.54, 0);
+                    shape.lineTo(S * 0.54, 0);
+                    shape.lineTo(S * 0.54, 1.15);
+                    shape.lineTo(-S * 0.54, 0.2);
+                    shape.closePath();
+                    const ext = new THREE.ExtrudeGeometry(shape, { depth: S * 1.04, bevelEnabled: false });
+                    ext.translate(0, 0, -S * 0.52);
+                    addPart(g, ext, stdMat(0x334155), 0, 0, 0);
+                } else if (id === "roof_pyramid") {
+                    addPart(g, new THREE.ConeGeometry(S * 0.76, 1.4, 4), stdMat(0x78350f), 0, 0.7, 0, 0, Math.PI / 4, 0);
+                } else if (id === "roof_dome") {
+                    const domeMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55, roughness: 0.1 });
+                    addPart(g, new THREE.SphereGeometry(S * 0.52, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat, 0, 0, 0, 0, 0, 0, false);
+                }
+            } else if (def.animalSpec) {
+                return buildAnimalMeshWithEyes(def.animalSpec, {
+                    x: item.gx * CELL_SIZE + (item.offX || 0),
+                    y: item.level * FLOOR_HEIGHT,
+                    z: item.gz * CELL_SIZE + (item.offZ || 0),
+                    level: item.level
+                });
+            } else if (id === "floating_heart") {
+                const h = addPart(g, new THREE.OctahedronGeometry(0.45, 1), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.45 }), 0, 1.15, 0);
+                animatedParticles.push({ mesh: h, kind: "heart", baseY: 1.15 });
+            } else if (id === "custom_sign") {
+                addPart(g, new THREE.CylinderGeometry(0.07, 0.07, 1.3), stdMat(0x78350f), 0, 0.65, 0, 0, 0, 0, false);
+                addPart(g, new THREE.BoxGeometry(1.45, 0.58, 0.12), stdMat(0xfef3c7), 0, 1.25, 0);
+            } else if (id === "secret_gift") {
+                addPart(g, new THREE.BoxGeometry(0.75, 0.65, 0.75), stdMat(0xf43f5e), 0, 0.325, 0);
+                addPart(g, new THREE.BoxGeometry(0.82, 0.16, 0.82), stdMat(0xfacc15), 0, 0.7, 0, 0, 0, 0, false);
+            } else if (def.shape) {
+                const sh = def.shape;
+                const baseCol = def.defaultColor || "#f8fafc";
+                if (sh === "rug_round") {
+                    addPart(g, new THREE.CylinderGeometry(0.88, 0.88, 0.03, 24), stdMat(baseCol), 0, 0.115, 0);
+                } else if (sh === "rug_rect") {
+                    addPart(g, new THREE.BoxGeometry(1.55, 0.03, 1.15), stdMat(baseCol), 0, 0.115, 0);
+                } else if (sh === "mirror_full") {
+                    addPart(g, new THREE.BoxGeometry(1.15, 1.85, 0.1), stdMat(0xd97706), 0, 0.95, 0);
+                    addPart(g, new THREE.BoxGeometry(1.0, 1.7, 0.03), new THREE.MeshBasicMaterial({ map: mirrorScreenTexture }), 0, 0.95, 0.055, 0, 0, 0, false);
+                } else if (sh === "radio_box") {
+                    addPart(g, new THREE.BoxGeometry(1.1, 0.56, 0.42), stdMat(baseCol), 0, 0.28, 0);
+                    addPart(g, new THREE.CylinderGeometry(0.16, 0.16, 0.05, 14), stdMat(0x1e293b), -0.26, 0.28, 0.22, Math.PI / 2, 0, 0, false);
+                    addPart(g, new THREE.CylinderGeometry(0.16, 0.16, 0.05, 14), stdMat(0x1e293b),  0.26, 0.28, 0.22, Math.PI / 2, 0, 0, false);
+                } else if (sh === "sofa_l") {
+                    addPart(g, new THREE.BoxGeometry(1.75, 0.42, 0.82), stdMat(baseCol), 0, 0.24, -0.35);
+                    addPart(g, new THREE.BoxGeometry(1.75, 0.55, 0.24), stdMat(baseCol), 0, 0.62, -0.65);
+                    addPart(g, new THREE.BoxGeometry(0.82, 0.42, 0.95), stdMat(baseCol), -0.46, 0.24, 0.35);
+                } else if (sh === "armchair" || sh === "toilet") {
+                    addPart(g, new THREE.BoxGeometry(0.92, 0.42, 0.86), stdMat(baseCol), 0, 0.24, 0);
+                    addPart(g, new THREE.BoxGeometry(0.92, 0.55, 0.22), stdMat(baseCol), 0, 0.62, -0.32);
+                } else if (sh === "tv_stand") {
+                    addPart(g, new THREE.BoxGeometry(1.6, 0.48, 0.52), stdMat(baseCol), 0, 0.24, 0);
+                    addPart(g, new THREE.BoxGeometry(1.38, 0.82, 0.08), stdMat(0x0f172a), 0, 0.95, 0, 0, 0, 0, false);
+                    addPart(g, new THREE.BoxGeometry(1.28, 0.72, 0.02), new THREE.MeshBasicMaterial({ map: tvScreenTexture }), 0, 0.95, 0.045, 0, 0, 0, false);
+                } else if (sh === "coffee_table" || sh === "dining_set" || sh === "bar_counter" || sh === "gaming_desk") {
+                    const topY = sh === "coffee_table" ? 0.45 : (sh === "bar_counter" ? 1.0 : 0.76);
+                    addPart(g, new THREE.BoxGeometry(1.45, 0.1, 0.85), stdMat(baseCol), 0, topY, 0);
+                    [[-0.6, -0.34], [0.6, -0.34], [-0.6, 0.34], [0.6, 0.34]].forEach(([lx, lz]) => addPart(g, new THREE.CylinderGeometry(0.05, 0.05, topY), stdMat(0x334155), lx, topY / 2, lz, 0, 0, 0, false));
+                } else if (sh === "fireplace") {
+                    addPart(g, new THREE.BoxGeometry(1.5, 1.35, 0.65), stdMat(baseCol), 0, 0.675, 0);
+                    addPart(g, new THREE.BoxGeometry(0.85, 0.68, 0.42), stdMat(0x0f172a), 0, 0.38, 0.14, 0, 0, 0, false);
+                    const fire = addPart(g, new THREE.ConeGeometry(0.26, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.9 }), 0, 0.32, 0.18, 0, 0, 0, false);
+                    animatedParticles.push({ mesh: fire, kind: "fireSpark", baseY: 0.32, phase: 0 });
+                } else if (sh === "bookshelf" || sh === "wardrobe" || sh === "fridge" || sh === "kitchen_cabinet") {
+                    addPart(g, new THREE.BoxGeometry(1.25, 1.95, 0.62), stdMat(baseCol), 0, 0.975, 0);
+                } else if (sh === "floor_lamp" || sh === "plant_pot" || sh === "towel_rack") {
+                    addPart(g, new THREE.CylinderGeometry(0.24, 0.28, 0.35), stdMat(baseCol), 0, 0.175, 0);
+                    addPart(g, new THREE.SphereGeometry(0.38, 12, 12), stdMat(sh === "plant_pot" ? 0x22c55e : 0xfef08a), 0, 1.15, 0);
+                } else if (sh === "piano") {
+                    addPart(g, new THREE.BoxGeometry(1.55, 0.98, 0.68), stdMat(baseCol), 0, 0.49, 0);
+                    addPart(g, new THREE.BoxGeometry(1.42, 0.08, 0.28), stdMat(0xffffff), 0, 0.72, 0.35, 0, 0, 0, false);
+                } else if (sh === "kitchen_stove" || sh === "kitchen_sink" || sh === "coffee_maker" || sh === "vanity_mirror" || sh === "nightstand") {
+                    addPart(g, new THREE.BoxGeometry(1.15, 0.88, 0.72), stdMat(baseCol), 0, 0.44, 0);
+                    addPart(g, new THREE.BoxGeometry(1.18, 0.08, 0.76), stdMat(0x334155), 0, 0.9, 0, 0, 0, 0, false);
+                } else if (sh === "double_bed" || sh === "crib_bed") {
+                    const bw = sh === "double_bed" ? 1.72 : 1.05;
+                    addPart(g, new THREE.BoxGeometry(bw, 0.36, 1.85), stdMat(0x78350f), 0, 0.18, 0, 0, 0, 0, false);
+                    addPart(g, new THREE.BoxGeometry(bw - 0.1, 0.26, 1.72), stdMat(baseCol), 0, 0.46, 0.04);
+                    addPart(g, new THREE.BoxGeometry(bw, 0.95, 0.16), stdMat(0x78350f), 0, 0.62, -0.86, 0, 0, 0, false);
+                } else if (sh === "bathtub") {
+                    addPart(g, new THREE.BoxGeometry(1.65, 0.58, 0.85), stdMat(baseCol), 0, 0.29, 0);
+                    addPart(g, new THREE.BoxGeometry(1.42, 0.45, 0.65), stdMat(0x38bdf8), 0, 0.38, 0, 0, 0, 0, false);
+                } else if (sh === "glass_shower") {
+                    addPart(g, new THREE.BoxGeometry(1.1, 0.1, 1.1), stdMat(baseCol), 0, 0.05, 0);
+                    const shGl = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.38 });
+                    addPart(g, new THREE.BoxGeometry(0.06, 2.0, 1.05), shGl, -0.52, 1.05, 0, 0, 0, 0, false);
+                    addPart(g, new THREE.BoxGeometry(1.05, 2.0, 0.06), shGl, 0, 1.05, -0.52, 0, 0, 0, false);
+                } else if (sh === "washing_machine") {
+                    addPart(g, new THREE.BoxGeometry(0.88, 0.96, 0.82), stdMat(baseCol), 0, 0.48, 0);
+                    addPart(g, new THREE.CylinderGeometry(0.26, 0.26, 0.06, 16), stdMat(0x38bdf8), 0, 0.48, 0.42, Math.PI / 2, 0, 0, false);
+                }
+            }
+
+            if (item.colorHex) applyColorToGroup(g, item.colorHex);
+
+            g.position.set(
+                item.gx * CELL_SIZE + (item.offX || 0),
+                item.level * FLOOR_HEIGHT,
+                item.gz * CELL_SIZE + (item.offZ || 0)
+            );
+            g.rotation.y = (item.rotY * Math.PI) / 180;
+            g.userData.uid = item.uid;
+            return g;
+        }
+
+        function applyColorToGroup(group, hexStr) {
+            if (!hexStr) return;
+            const col = new THREE.Color(hexStr);
+            group.traverse(ch => {
+                if (ch.isMesh && ch.userData.paintable && ch.material) {
+                    ch.material = ch.material.clone();
+                    ch.material.color.copy(col);
+                }
+            });
+        }
+
+        // =========================================================================
+        // 7. RECONSTRUCCIÓN DE ESCENA, COLISIONES REALES Y ESCALERAS FUNCIONALES
+        // =========================================================================
+        function rebuildAllPlacedMeshes() {
+            placedMeshesMap.forEach(m => scene.remove(m));
+            placedMeshesMap.clear();
+            solidColliders = [];
+            stairZones = [];
+            animatedWaterMeshes = [];
+            animatedAnimals = [];
+            animatedParticles = [];
+            dynamicNightLights = [];
+
+            worldState.items.forEach(item => {
+                const def = CATALOG.find(c => c.id === item.typeId) || {};
+                const mesh = build3DPieceMesh(item);
+                scene.add(mesh);
+                placedMeshesMap.set(item.uid, mesh);
+
+                const wx = item.gx * CELL_SIZE + (item.offX || 0);
+                const wz = item.gz * CELL_SIZE + (item.offZ || 0);
+
+                if (def.isStair) {
+                    stairZones.push({
+                        x: wx,
+                        z: wz,
+                        fromLevel: item.level,
+                        toLevel: item.level + 1,
+                        rotY: item.rotY || 0
+                    });
+                }
+
+                if (def.isSolid) {
+                    if (def.isEdgeWall) {
+                        const rad = ((item.rotY || 0) * Math.PI) / 180;
+                        const edgeLocalZ = -CELL_SIZE * 0.44;
+                        const ex = wx + Math.sin(rad) * edgeLocalZ;
+                        const ez = wz + Math.cos(rad) * edgeLocalZ;
+                        const isHorizontal = Math.abs(Math.cos(rad)) > 0.5;
+                        solidColliders.push({
+                            level: item.level,
+                            minX: ex - (isHorizontal ? 0.98 : 0.16),
+                            maxX: ex + (isHorizontal ? 0.98 : 0.16),
+                            minZ: ez - (isHorizontal ? 0.16 : 0.98),
+                            maxZ: ez + (isHorizontal ? 0.16 : 0.98)
+                        });
+                    } else if (def.footprint === 2) {
+                        solidColliders.push({
+                            level: item.level,
+                            minX: wx - 0.8,
+                            maxX: wx + CELL_SIZE + 0.8,
+                            minZ: wz - 0.8,
+                            maxZ: wz + CELL_SIZE + 0.8
+                        });
+                    } else {
+                        solidColliders.push({
+                            level: item.level,
+                            minX: wx - 0.65,
+                            maxX: wx + 0.65,
+                            minZ: wz - 0.65,
+                            maxZ: wz + 0.65
+                        });
+                    }
+                }
+            });
+
+            applyRoofVisibilityMode();
+            applySkyAndLighting(uiState.skyMode);
+        }
+
+        function applyRoofVisibilityMode() {
+            const labels = ["🏠 Techos: Visibles", "👻 Techos: Transparentes", "🙈 Techos: Ocultos"];
+            document.getElementById("btnRoofMode").textContent = labels[uiState.roofMode];
+
+            worldState.items.forEach(item => {
+                const def = CATALOG.find(c => c.id === item.typeId);
+                if (!def || !def.isRoof) return;
+                const mesh = placedMeshesMap.get(item.uid);
+                if (!mesh) return;
+                if (uiState.roofMode === 2) {
+                    mesh.visible = false;
+                } else {
+                    mesh.visible = true;
+                    mesh.traverse(ch => {
+                        if (ch.isMesh && ch.material) {
+                            ch.material.transparent = uiState.roofMode === 1;
+                            ch.material.opacity = uiState.roofMode === 1 ? 0.28 : 1.0;
+                            ch.material.needsUpdate = true;
+                        }
+                    });
+                }
+            });
+        }
+
+        function applySkyAndLighting(mode) {
+            uiState.skyMode = mode;
+            document.querySelectorAll(".sky-btn").forEach(b => {
+                b.className = b.dataset.sky === mode
+                    ? "sky-btn px-2 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold"
+                    : "sky-btn px-2 py-1 rounded-lg text-slate-700 text-xs font-extrabold";
+            });
+            const isNight = mode === "night";
+            const isSunset = mode === "sunset";
+            const isRain = mode === "rain";
+            if (rainPointsGroup) rainPointsGroup.visible = isRain;
+
+            let skyHex = BIOMES[worldState.biome]?.sky || 0x87ceeb;
+            if (isSunset) skyHex = 0xfb923c;
+            if (isNight) skyHex = 0x0f172a;
+            if (isRain) skyHex = 0x475569;
+
+            scene.background = new THREE.Color(skyHex);
+            scene.fog.color.setHex(skyHex);
+            const sun = scene.getObjectByName("sunLight");
+            if (sun) sun.intensity = isNight ? 0.22 : (isRain ? 0.45 : (isSunset ? 0.85 : 1.05));
+            dynamicNightLights.forEach(pt => { pt.intensity = (isNight || isRain) ? 1.45 : (isSunset ? 0.7 : 0); });
+            placedMeshesMap.forEach(grp => {
+                grp.traverse(ch => {
+                    if (ch.isMesh && ch.userData.isWindowGlass) {
+                        ch.material.emissiveIntensity = isNight ? 0.65 : ((isSunset || isRain) ? 0.3 : 0);
+                    }
+                });
+            });
+        }
+
+        // =========================================================================
+        // 8. HERRAMIENTAS DE CONSTRUCCIÓN
+        // =========================================================================
+        function getGridCellFromPointer(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouseNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouseNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouseNDC, camera);
+
+            const planeY = uiState.currentLevel * FLOOR_HEIGHT;
+            const buildPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+            const hitPt = new THREE.Vector3();
+            if (!raycaster.ray.intersectPlane(buildPlane, hitPt)) return null;
+
+            const gx = Math.round(hitPt.x / CELL_SIZE);
+            const gz = Math.round(hitPt.z / CELL_SIZE);
+            const b = worldState.bounds;
+            if (gx < b.minX || gx > b.maxX || gz < b.minZ || gz > b.maxZ) return null;
+            return { gx, gz };
+        }
+
+        function getHitPlacedItem(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouseNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouseNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouseNDC, camera);
+            const hits = raycaster.intersectObjects(Array.from(placedMeshesMap.values()), true);
+            if (hits.length === 0) return null;
+            let obj = hits[0].object;
+            while (obj && !obj.userData.uid) obj = obj.parent;
+            return obj ? worldState.items.find(it => it.uid === obj.userData.uid) : null;
+        }
+
+        function pushUndoSnapshot() {
+            uiState.undoStack.push(JSON.stringify(worldState.items));
+            if (uiState.undoStack.length > 25) uiState.undoStack.shift();
+        }
+
+        function handleCanvasTap(clientX, clientY) {
+            if (uiState.firstPerson) return;
+
+            if (uiState.activeTool === "place") {
+                const cell = getGridCellFromPointer(clientX, clientY);
+                if (!cell) return;
+                const def = CATALOG.find(c => c.id === uiState.selectedItemId);
+                if (!def) return;
+
+                pushUndoSnapshot();
+                worldState.items.push({
+                    uid: "it-" + Date.now() + "-" + Math.floor(Math.random() * 9999),
+                    typeId: def.id,
+                    gx: cell.gx,
+                    gz: cell.gz,
+                    offX: 0,
+                    offZ: 0,
+                    level: uiState.currentLevel,
+                    rotY: uiState.currentRotation,
+                    colorHex: uiState.selectedColorHex,
+                    secretText: def.interactiveText || ""
+                });
+                saveAndBroadcastWorld();
+                rebuildAllPlacedMeshes();
+            } else if (uiState.activeTool === "move") {
+                const hit = getHitPlacedItem(clientX, clientY);
+                if (hit) {
+                    uiState.selectedPlacedUid = hit.uid;
+                    const def = CATALOG.find(c => c.id === hit.typeId);
+                    document.getElementById("fineTuneTitle").textContent = `✋ ${def?.name || "Pieza"}`;
+                    document.getElementById("fineTunePanel").classList.remove("hidden");
+                    return;
+                }
+                if (uiState.selectedPlacedUid) {
+                    const cell = getGridCellFromPointer(clientX, clientY);
+                    const it = worldState.items.find(x => x.uid === uiState.selectedPlacedUid);
+                    if (cell && it) {
+                        pushUndoSnapshot();
+                        it.gx = cell.gx;
+                        it.gz = cell.gz;
+                        it.level = uiState.currentLevel;
+                        saveAndBroadcastWorld();
+                        rebuildAllPlacedMeshes();
+                        showToast("📍 ¡Pieza movida!");
+                    }
+                }
+            } else if (uiState.activeTool === "paint") {
+                const hit = getHitPlacedItem(clientX, clientY);
+                if (!hit) return;
+                if (!uiState.selectedColorHex) {
+                    showToast("🎨 Elegí un color de la paleta abajo.");
+                    return;
+                }
+                pushUndoSnapshot();
+                hit.colorHex = uiState.selectedColorHex;
+                saveAndBroadcastWorld();
+                rebuildAllPlacedMeshes();
+            } else if (uiState.activeTool === "delete") {
+                const hit = getHitPlacedItem(clientX, clientY);
+                if (!hit) return;
+                pushUndoSnapshot();
+                worldState.items = worldState.items.filter(it => it.uid !== hit.uid);
+                saveAndBroadcastWorld();
+                rebuildAllPlacedMeshes();
+            } else if (uiState.activeTool === "inspect") {
+                const hit = getHitPlacedItem(clientX, clientY);
+                if (!hit) return;
+                if (hit.typeId === "secret_gift" || hit.typeId === "custom_sign") {
+                    activeSecretItem = hit;
+                    document.getElementById("secretModalTitle").textContent = hit.typeId === "custom_sign" ? "🪧 Cartel de Casa" : "🎁 Regalo Secreto";
+                    document.getElementById("secretModalTextarea").value = hit.secretText || "";
+                    document.getElementById("modalSecretGift").classList.remove("hidden");
+                }
+            }
+        }
+
+        document.getElementById("btnCloseFineTune").addEventListener("click", () => {
+            document.getElementById("fineTunePanel").classList.add("hidden");
+            uiState.selectedPlacedUid = null;
+        });
+        document.querySelectorAll(".nudge-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const it = worldState.items.find(x => x.uid === uiState.selectedPlacedUid);
+                if (!it) return;
+                pushUndoSnapshot();
+                if (btn.dataset.nudge === "center") {
+                    it.offX = 0;
+                    it.offZ = 0;
+                } else {
+                    const [dx, dz] = btn.dataset.nudge.split(",").map(Number);
+                    it.offX = Math.max(-0.85, Math.min(0.85, (it.offX || 0) + dx));
+                    it.offZ = Math.max(-0.85, Math.min(0.85, (it.offZ || 0) + dz));
+                }
+                saveAndBroadcastWorld();
+                rebuildAllPlacedMeshes();
+            });
+        });
+        document.getElementById("btnFineRotate").addEventListener("click", () => {
+            const it = worldState.items.find(x => x.uid === uiState.selectedPlacedUid);
+            if (!it) return;
+            pushUndoSnapshot();
+            it.rotY = ((it.rotY || 0) + 45) % 360;
+            saveAndBroadcastWorld();
+            rebuildAllPlacedMeshes();
+        });
+        document.getElementById("btnFinePaint").addEventListener("click", () => {
+            const it = worldState.items.find(x => x.uid === uiState.selectedPlacedUid);
+            if (!it || !uiState.selectedColorHex) {
+                showToast("🎨 Seleccioná primero un color abajo.");
+                return;
+            }
+            pushUndoSnapshot();
+            it.colorHex = uiState.selectedColorHex;
+            saveAndBroadcastWorld();
+            rebuildAllPlacedMeshes();
+        });
+
+        let activeSecretItem = null;
+        document.getElementById("closeModalSecret").addEventListener("click", () => document.getElementById("modalSecretGift").classList.add("hidden"));
+        document.getElementById("btnSaveSecretText").addEventListener("click", () => {
+            if (activeSecretItem) {
+                activeSecretItem.secretText = document.getElementById("secretModalTextarea").value.trim();
+                saveAndBroadcastWorld();
+                showToast("💝 ¡Nota guardada!");
+            }
+            document.getElementById("modalSecretGift").classList.add("hidden");
+        });
+
+        // =========================================================================
+        // 9. MODO VIVIR EN 1ª PERSONA (COLISIONES, ESCALERAS, RADIO, ESPEJO, PICNIC)
+        // =========================================================================
+        function checkCollisionAt(nx, nz, floorLvl) {
+            const b = worldState.bounds;
+            if (nx < (b.minX - 0.45) * CELL_SIZE || nx > (b.maxX + 0.45) * CELL_SIZE ||
+                nz < (b.minZ - 0.45) * CELL_SIZE || nz > (b.maxZ + 0.45) * CELL_SIZE) return true;
+
+            const r = 0.34;
+            for (let i = 0; i < solidColliders.length; i++) {
+                const c = solidColliders[i];
+                if (c.level !== floorLvl) continue;
+                if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) return true;
+            }
+            return false;
+        }
+
+        function updateStairElevationAndFloor() {
+            let targetY = fpState.currentFloor * FLOOR_HEIGHT + fpState.eyeHeight;
+            for (const st of stairZones) {
+                const dx = camera.position.x - st.x;
+                const dz = camera.position.z - st.z;
+                if (Math.abs(dx) < 0.95 && Math.abs(dz) < 0.95) {
+                    const rad = (st.rotY * Math.PI) / 180;
+                    const localZ = -dx * Math.sin(rad) + dz * Math.cos(rad);
+                    const t = Math.max(0, Math.min(1, (localZ + 0.9) / 1.8));
+                    if (fpState.currentFloor === st.fromLevel || fpState.currentFloor === st.toLevel) {
+                        targetY = (st.fromLevel + t) * FLOOR_HEIGHT + fpState.eyeHeight;
+                        if (t > 0.88 && fpState.currentFloor === st.fromLevel) {
+                            fpState.currentFloor = st.toLevel;
+                            document.getElementById("fpFloorBadge").textContent = `Piso ${fpState.currentFloor + 1}`;
+                        } else if (t < 0.12 && fpState.currentFloor === st.toLevel) {
+                            fpState.currentFloor = st.fromLevel;
+                            document.getElementById("fpFloorBadge").textContent = `Piso ${fpState.currentFloor + 1}`;
+                        }
+                    }
+                }
+            }
+            if (lifeState.posture === "sit") targetY = fpState.currentFloor * FLOOR_HEIGHT + 0.95;
+            if (lifeState.posture === "sleep") targetY = fpState.currentFloor * FLOOR_HEIGHT + 0.72;
+            camera.position.y += (targetY - camera.position.y) * 0.25;
+        }
+
+        function detectNearbyInteractiveObject() {
+            const promptBtn = document.getElementById("btnTriggerInteract");
+            const secBtn = document.getElementById("btnSecondaryInteract");
+            const promptBox = document.getElementById("fpActionPrompt");
+            secBtn.classList.add("hidden");
+
+            if (lifeState.posture !== "walk") {
+                promptBox.classList.add("hidden");
+                return;
+            }
+
+            let best = null;
+            let bestDist = 2.85;
+            let nearWater = false;
+            let nearVolcano = false;
+
+            for (const item of worldState.items) {
+                if (item.level !== fpState.currentFloor) continue;
+                const def = CATALOG.find(c => c.id === item.typeId) || {};
+                const wx = item.gx * CELL_SIZE + (item.offX || 0);
+                const wz = item.gz * CELL_SIZE + (item.offZ || 0);
+                const dist = Math.hypot(camera.position.x - wx, camera.position.z - wz);
+
+                if (dist < 7.5 && def.isWater) nearWater = true;
+                if (dist < 8.5 && item.typeId === "volcano_fire_2x2") nearVolcano = true;
+
+                if (dist > bestDist) continue;
+
+                if (def.interactType) {
+                    bestDist = dist;
+                    best = { item, def, action: def.interactType };
+                } else if (def.isFarmPlot) {
+                    bestDist = dist;
+                    best = { item, def, action: "farm" };
+                } else if (def.isWater) {
+                    bestDist = dist;
+                    best = { item, def, action: "water" };
+                } else if (item.typeId === "secret_gift" || item.typeId === "custom_sign") {
+                    bestDist = dist;
+                    best = { item, def, action: "read_gift" };
+                }
+            }
+
+            SoundEngine.updateEnvironmentSoundscape(nearWater, nearVolcano, uiState.skyMode === "rain");
+
+            lifeState.nearbyTarget = best;
+            if (!best) {
+                promptBox.classList.add("hidden");
+                return;
+            }
+
+            promptBox.classList.remove("hidden");
+            const labels = {
+                tv: lifeState.tvOn ? "📺 Cambiar Canal TV [E]" : "📺 Encender TV [E]",
+                radio: "📻 Abrir Radio / Subir Música [E]",
+                storage: "📦 Abrir Almacén / Baúl [E]",
+                mirror: "🪞 Mirarse en el Espejo [E]",
+                picnic: "🧺 Sentarse en el Picnic [E]",
+                eat_table: lifeState.inventory.meals > 0 ? "🍽️ Comer Plato en Mesa [E]" : "💺 Sentarse a la Mesa [E]",
+                sit: "💺 Sentarse aquí [E]",
+                sleep: "🛏️ Acostarse a descansar [E]",
+                cook: "🍳 Cocinar plato [E]",
+                dishes: "🫧 Lavar platos con espuma [E]",
+                laundry: "🧺 Poner a lavar ropa [E]",
+                wardrobe: "👗 Elegir Género y Ropa [E]",
+                read_gift: "🎁 Leer Nota Secreta [E]"
+            };
+
+            if (best.action === "farm") {
+                if (!best.item.cropId) {
+                    promptBtn.textContent = "🌱 Sembrar (14 semillas · 5s) [E]";
+                } else {
+                    const ready = (Date.now() - best.item.plantedAt) >= 5000;
+                    promptBtn.textContent = ready ? "🌾 ¡Cosechar cultivo listo! [E]" : "⏳ Creciendo planta (5s)...";
+                }
+            } else if (best.action === "water") {
+                promptBtn.textContent = "🎣 Pescar o Juntar Agua [E]";
+            } else {
+                promptBtn.textContent = labels[best.action] || "✨ Interactuar [E]";
+            }
+
+            if ((best.action === "picnic" || best.action === "eat_table") && lifeState.inventory.meals > 0) {
+                secBtn.classList.remove("hidden");
+            }
+        }
+
+        function executeNearbyInteraction() {
+            const tgt = lifeState.nearbyTarget;
+            if (!tgt) return;
+
+            if (tgt.action === "tv") {
+                SoundEngine.playActionSound("tv");
+                if (!lifeState.tvOn) {
+                    lifeState.tvOn = true;
+                    lifeState.tvChannel = 0;
+                    showToast("📺 ¡TV encendida! Tocá de nuevo para cambiar canal.");
+                } else {
+                    lifeState.tvChannel = (lifeState.tvChannel + 1) % 4;
+                    showToast(`📺 Canal ${lifeState.tvChannel + 1} activo en la TV`);
+                }
+            } else if (tgt.action === "radio") {
+                SoundEngine.playActionSound("tv");
+                renderRadioModalList();
+                document.getElementById("modalRadioPlayer").classList.remove("hidden");
+            } else if (tgt.action === "storage") {
+                SoundEngine.playActionSound("ok");
+                openStorageModal();
+            } else if (tgt.action === "mirror") {
+                SoundEngine.playActionSound("ok");
+                refreshMirrorTexture();
+                const outfit = OUTFITS.find(o => o.id === lifeState.outfitId) || OUTFITS[0];
+                const gEmoji = uiState.myGender === "chica" ? "👩" : (uiState.myGender === "chico" ? "👨" : "✨");
+                document.getElementById("mirrorAvatarEmoji").textContent = gEmoji;
+                document.getElementById("mirrorPersonName").textContent = `${uiState.myName} · ${uiState.myGender.toUpperCase()}`;
+                document.getElementById("mirrorOutfitBadge").textContent = outfit.name;
+                document.getElementById("mirrorOutfitBadge").style.backgroundColor = outfit.color;
+                document.getElementById("modalMirrorView").classList.remove("hidden");
+            } else if (tgt.action === "picnic" || tgt.action === "eat_table" || tgt.action === "sit") {
+                lifeState.posture = "sit";
+                camera.position.x = tgt.item.gx * CELL_SIZE + (tgt.item.offX || 0);
+                camera.position.z = tgt.item.gz * CELL_SIZE + (tgt.item.offZ || 0);
+                document.getElementById("fpPostureBadge").textContent = tgt.action === "picnic" ? "🧺 En el Picnic" : "💺 Sentado/a";
+                document.getElementById("fpStandUpPrompt").classList.remove("hidden");
+                document.getElementById("btnEatMealAction").classList.toggle("hidden", lifeState.inventory.meals <= 0);
+            } else if (tgt.action === "sleep") {
+                lifeState.posture = "sleep";
+                camera.position.x = tgt.item.gx * CELL_SIZE + (tgt.item.offX || 0);
+                camera.position.z = tgt.item.gz * CELL_SIZE + (tgt.item.offZ || 0);
+                fpState.pitch = 0.45;
+                document.getElementById("fpPostureBadge").textContent = "😴 Acostado/a";
+                document.getElementById("fpStandUpPrompt").classList.remove("hidden");
+                document.getElementById("btnEatMealAction").classList.add("hidden");
+            } else if (tgt.action === "cook") {
+                SoundEngine.playActionSound("cook");
+                if (lifeState.inventory.crops > 0) lifeState.inventory.crops -= 1;
+                lifeState.inventory.meals += 1;
+                updateInventoryHud();
+                showToast("🍳 ¡Cocinaste un plato rico! (+1 🍲 en mochila)");
+            } else if (tgt.action === "dishes") {
+                SoundEngine.playActionSound("splash");
+                showToast("🫧 ¡Platos lavados y relucientes!");
+            } else if (tgt.action === "laundry") {
+                SoundEngine.playActionSound("splash");
+                showToast("🧺 ¡Lavarropas funcionando! Ropa limpia.");
+            } else if (tgt.action === "wardrobe") {
+                openWardrobeModal();
+            } else if (tgt.action === "farm") {
+                if (!tgt.item.cropId) {
+                    lifeState.activeFarmUid = tgt.item.uid;
+                    document.getElementById("modalSeeds").classList.remove("hidden");
+                } else if ((Date.now() - tgt.item.plantedAt) >= 5000) {
+                    SoundEngine.playActionSound("ok");
+                    tgt.item.cropId = null;
+                    tgt.item.plantedAt = null;
+                    lifeState.inventory.crops += 1;
+                    updateInventoryHud();
+                    saveAndBroadcastWorld();
+                    rebuildAllPlacedMeshes();
+                    showToast("🌾 ¡Cosechaste la planta! (+1 🌾 en mochila)");
+                } else {
+                    const rem = Math.ceil((5000 - (Date.now() - tgt.item.plantedAt)) / 1000);
+                    showToast(`⏳ Falta ${rem}s para que crezca...`);
+                }
+            } else if (tgt.action === "water") {
+                SoundEngine.playActionSound("splash");
+                if (Math.random() < 0.55) {
+                    lifeState.inventory.fish += 1;
+                    showToast("🎣 ¡Pescaste un pez! (+1 🐟 en mochila)");
+                } else {
+                    lifeState.inventory.water += 1;
+                    showToast("💧 ¡Recolectaste agua fresca! (+1 💧 en mochila)");
+                }
+                updateInventoryHud();
+            } else if (tgt.action === "read_gift") {
+                showToast(`💝 "${tgt.item.secretText || "¡Te amo mucho!"}"`);
+            }
+        }
+
+        document.getElementById("btnSecondaryInteract").addEventListener("click", () => {
+            if (lifeState.inventory.meals > 0) {
+                lifeState.inventory.meals -= 1;
+                lifeState.picnicMealsPlaced += 1;
+                SoundEngine.playActionSound("eat");
+                updateInventoryHud();
+                rebuildAllPlacedMeshes();
+                showToast("🍽️ ¡Pusiste comida rica en el picnic/mesa para ambos!");
+            }
+        });
+
+        document.getElementById("btnEatMealAction").addEventListener("click", () => {
+            if (lifeState.inventory.meals > 0) {
+                lifeState.inventory.meals -= 1;
+                SoundEngine.playActionSound("eat");
+                updateInventoryHud();
+                document.getElementById("btnEatMealAction").classList.toggle("hidden", lifeState.inventory.meals <= 0);
+                showToast("😋 ¡Qué rico comiste! 💕");
+            }
+        });
+
+        function updateInventoryHud() {
+            document.getElementById("invCrops").textContent = lifeState.inventory.crops;
+            document.getElementById("invFish").textContent = lifeState.inventory.fish;
+            document.getElementById("invWater").textContent = lifeState.inventory.water;
+            document.getElementById("invMeals").textContent = lifeState.inventory.meals;
+            document.getElementById("invStored").textContent =
+                lifeState.storage.crops + lifeState.storage.fish + lifeState.storage.water + lifeState.storage.meals;
+        }
+
+        function openStorageModal() {
+            document.getElementById("storBagCrops").textContent = lifeState.inventory.crops;
+            document.getElementById("storBagFish").textContent = lifeState.inventory.fish;
+            document.getElementById("storBagWater").textContent = lifeState.inventory.water;
+            document.getElementById("storBagMeals").textContent = lifeState.inventory.meals;
+            document.getElementById("storBoxCrops").textContent = lifeState.storage.crops;
+            document.getElementById("storBoxFish").textContent = lifeState.storage.fish;
+            document.getElementById("storBoxWater").textContent = lifeState.storage.water;
+            document.getElementById("storBoxMeals").textContent = lifeState.storage.meals;
+            document.getElementById("modalStorageChest").classList.remove("hidden");
+        }
+        document.getElementById("closeModalStorage").addEventListener("click", () => document.getElementById("modalStorageChest").classList.add("hidden"));
+        document.getElementById("btnDepositAllToStorage").addEventListener("click", () => {
+            lifeState.storage.crops += lifeState.inventory.crops;
+            lifeState.storage.fish += lifeState.inventory.fish;
+            lifeState.storage.water += lifeState.inventory.water;
+            lifeState.storage.meals += lifeState.inventory.meals;
+            lifeState.inventory = { crops: 0, fish: 0, water: 0, meals: 0 };
+            updateInventoryHud();
+            openStorageModal();
+            showToast("📥 ¡Todo guardado en el almacén!");
+        });
+        document.getElementById("btnWithdrawAllFromStorage").addEventListener("click", () => {
+            lifeState.inventory.crops += lifeState.storage.crops;
+            lifeState.inventory.fish += lifeState.storage.fish;
+            lifeState.inventory.water += lifeState.storage.water;
+            lifeState.inventory.meals += lifeState.storage.meals;
+            lifeState.storage = { crops: 0, fish: 0, water: 0, meals: 0 };
+            updateInventoryHud();
+            openStorageModal();
+            showToast("📤 ¡Sacaste tus cosas a la mochila!");
+        });
+        document.getElementById("btnOpenStorageModal").addEventListener("click", openStorageModal);
+
+        function openWardrobeModal() {
+            const grid = document.getElementById("wardrobeOutfitsGrid");
+            grid.innerHTML = "";
+            OUTFITS.forEach(o => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "p-3 rounded-2xl bg-slate-100 hover:bg-emerald-100 border-2 border-slate-200 font-display font-bold text-xs text-slate-900";
+                b.textContent = o.name;
+                b.addEventListener("click", () => {
+                    lifeState.outfitId = o.id;
+                    uiState.myColor = o.color;
+                    const gLabel = uiState.myGender === "chica" ? "👩 Chica" : (uiState.myGender === "chico" ? "👨 Chico" : "✨ Libre");
+                    document.getElementById("fpOutfitBadge").textContent = `${gLabel} · ${o.name}`;
+                    refreshMirrorTexture();
+                    document.getElementById("modalWardrobe").classList.add("hidden");
+                    showToast(`👗 Ropa puesta: ${o.name}`);
+                });
+                grid.appendChild(b);
+            });
+            document.getElementById("modalWardrobe").classList.remove("hidden");
+        }
+        document.querySelectorAll(".gender-pick-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                uiState.myGender = btn.dataset.gender;
+                const outfit = OUTFITS.find(o => o.id === lifeState.outfitId) || OUTFITS[0];
+                const gLabel = uiState.myGender === "chica" ? "👩 Chica" : (uiState.myGender === "chico" ? "👨 Chico" : "✨ Libre");
+                document.getElementById("fpOutfitBadge").textContent = `${gLabel} · ${outfit.name}`;
+                refreshMirrorTexture();
+                showToast(`✨ Género cambiado a: ${gLabel}`);
+            });
+        });
+        document.getElementById("closeModalWardrobe").addEventListener("click", () => document.getElementById("modalWardrobe").classList.add("hidden"));
+        document.getElementById("btnQuickDress").addEventListener("click", openWardrobeModal);
+        document.getElementById("closeModalMirror").addEventListener("click", () => document.getElementById("modalMirrorView").classList.add("hidden"));
+        document.getElementById("btnMirrorOpenWardrobe").addEventListener("click", () => {
+            document.getElementById("modalMirrorView").classList.add("hidden");
+            openWardrobeModal();
+        });
+
+        function renderRadioModalList() {
+            const list = document.getElementById("radioTracksList");
+            list.innerHTML = "";
+            radioTracks.forEach((tr, idx) => {
+                const row = document.createElement("div");
+                row.className = "p-2 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2";
+                const titleBtn = document.createElement("button");
+                titleBtn.type = "button";
+                titleBtn.className = "text-left font-bold text-slate-800 truncate flex-1";
+                titleBtn.textContent = `${idx === currentRadioIndex && radioPlaying ? "▶ " : ""}${tr.title}`;
+                titleBtn.addEventListener("click", () => playRadioTrackAt(idx));
+                row.appendChild(titleBtn);
+
+                if (tr.url) {
+                    const dlLink = document.createElement("a");
+                    dlLink.href = tr.url;
+                    dlLink.download = tr.fileName || "musica_pareja.mp3";
+                    dlLink.className = "px-2 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-extrabold text-[10px]";
+                    dlLink.textContent = "⬇ Guardar";
+                    row.appendChild(dlLink);
+                }
+                list.appendChild(row);
+            });
+        }
+
+        function playRadioTrackAt(idx) {
+            currentRadioIndex = idx;
+            const tr = radioTracks[idx];
+            if (!tr) return;
+            radioPlaying = true;
+            document.getElementById("radioNowPlayingLabel").textContent = tr.title;
+            document.getElementById("btnRadioPlayPause").textContent = "⏸ Pausar";
+            if (tr.url) {
+                customAudioEl.src = tr.url;
+                customAudioEl.play().catch(() => {});
+            } else {
+                customAudioEl.pause();
+                SoundEngine.playTone(tr.freq, tr.freq * 1.25, 0.45, "sine", 0.1);
+            }
+            renderRadioModalList();
+        }
+
+        document.getElementById("radioFileInput").addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const objUrl = URL.createObjectURL(file);
+            radioTracks.unshift({
+                id: "up-" + Date.now(),
+                title: `🎵 ${file.name}`,
+                fileName: file.name,
+                url: objUrl
+            });
+            playRadioTrackAt(0);
+            showToast("🎵 ¡Música subida desde tu celular y lista para descargar!");
+        });
+
+        document.getElementById("btnRadioPlayPause").addEventListener("click", () => {
+            if (radioPlaying) {
+                radioPlaying = false;
+                customAudioEl.pause();
+                document.getElementById("btnRadioPlayPause").textContent = "▶ Play";
+            } else {
+                playRadioTrackAt(currentRadioIndex);
+            }
+        });
+        document.getElementById("closeModalRadio").addEventListener("click", () => document.getElementById("modalRadioPlayer").classList.add("hidden"));
+        document.getElementById("btnToggleAudio").addEventListener("click", () => {
+            SoundEngine.init();
+            SoundEngine.setEnabled(!SoundEngine.enabled);
+            document.getElementById("btnToggleAudio").textContent = SoundEngine.enabled ? "🔊 Sonido ON" : "🔇 Sonido OFF";
+        });
+
+        function initSeedsModal() {
+            const grid = document.getElementById("seedsGrid");
+            SEEDS.forEach(s => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "p-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 font-display font-bold text-xs text-emerald-950";
+                b.textContent = s.name;
+                b.addEventListener("click", () => {
+                    const plot = worldState.items.find(it => it.uid === lifeState.activeFarmUid);
+                    if (plot) {
+                        plot.cropId = s.id;
+                        plot.plantedAt = Date.now();
+                        saveAndBroadcastWorld();
+                        rebuildAllPlacedMeshes();
+                        showToast(`🌱 ¡${s.name} sembrados! Listos en 5 segundos...`);
+                        setTimeout(() => rebuildAllPlacedMeshes(), 5100);
+                    }
+                    document.getElementById("modalSeeds").classList.add("hidden");
+                });
+                grid.appendChild(b);
+            });
+        }
+        document.getElementById("closeModalSeeds").addEventListener("click", () => document.getElementById("modalSeeds").classList.add("hidden"));
+
+        document.getElementById("btnTriggerInteract").addEventListener("click", executeNearbyInteraction);
+        document.getElementById("btnStandUp").addEventListener("click", () => {
+            lifeState.posture = "walk";
+            fpState.pitch = 0;
+            document.getElementById("fpPostureBadge").textContent = "🚶 Caminando";
+            document.getElementById("fpStandUpPrompt").classList.add("hidden");
+        });
+
+        // =========================================================================
+        // 10. CÁMARA, CONTROLES TÁCTILES Y BUCLE PRINCIPAL DE ANIMACIÓN
+        // =========================================================================
+        function updateOrbitCamera() {
+            if (uiState.firstPerson || !camera) return;
+            const targetY = uiState.currentLevel * FLOOR_HEIGHT + 0.8;
+            orbit.target.y += (targetY - orbit.target.y) * 0.25;
+            const x = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+            const y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+            const z = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+            camera.position.set(x, Math.max(1.2, y), z);
+            camera.lookAt(orbit.target);
+        }
+
+        function bindPointerAndKeyboardEvents() {
+            const dom = renderer.domElement;
+            let downPos = { x: 0, y: 0 };
+            let lastCursorBroadcast = 0;
+
+            dom.addEventListener("pointerdown", (e) => {
+                downPos = { x: e.clientX, y: e.clientY };
+                if (uiState.firstPerson) {
+                    fpState.looking = true;
+                    fpState.lastX = e.clientX;
+                    fpState.lastY = e.clientY;
+                    return;
+                }
+                orbit.isDragging = true;
+                orbit.isPanning = e.button === 2 || e.shiftKey;
+                orbit.prevX = e.clientX;
+                orbit.prevY = e.clientY;
+            });
+
+            dom.addEventListener("contextmenu", e => e.preventDefault());
+
+            window.addEventListener("pointermove", (e) => {
+                if (uiState.firstPerson) {
+                    if (fpState.looking) {
+                        fpState.yaw -= (e.clientX - fpState.lastX) * 0.004;
+                        fpState.pitch = Math.max(-1.1, Math.min(1.1, fpState.pitch - (e.clientY - fpState.lastY) * 0.004));
+                        fpState.lastX = e.clientX;
+                        fpState.lastY = e.clientY;
+                    }
+                    return;
+                }
+
+                const cell = getGridCellFromPointer(e.clientX, e.clientY);
+                if (cell && (uiState.activeTool === "place" || uiState.activeTool === "move")) {
+                    hoverGhostGroup.visible = true;
+                    hoverGhostGroup.position.set(cell.gx * CELL_SIZE, uiState.currentLevel * FLOOR_HEIGHT + 0.06, cell.gz * CELL_SIZE);
+                    if (Date.now() - lastCursorBroadcast > 120) {
+                        lastCursorBroadcast = Date.now();
+                        sendP2P({ type: "CURSOR", gx: cell.gx, gz: cell.gz, level: uiState.currentLevel });
+                    }
+                } else {
+                    hoverGhostGroup.visible = false;
+                }
+
+                if (!orbit.isDragging) return;
+                const dx = e.clientX - orbit.prevX;
+                const dy = e.clientY - orbit.prevY;
+                orbit.prevX = e.clientX;
+                orbit.prevY = e.clientY;
+
+                if (orbit.isPanning) {
+                    orbit.target.x -= dx * 0.025;
+                    orbit.target.z -= dy * 0.025;
+                } else {
+                    orbit.theta -= dx * 0.008;
+                    orbit.phi = Math.max(0.25, Math.min(Math.PI / 2.12, orbit.phi - dy * 0.008));
+                }
+                updateOrbitCamera();
+            });
+
+            window.addEventListener("pointerup", (e) => {
+                if (uiState.firstPerson) {
+                    fpState.looking = false;
+                    return;
+                }
+                const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+                orbit.isDragging = false;
+                if (moved < 8 && e.target === dom) handleCanvasTap(e.clientX, e.clientY);
+            });
+
+            dom.addEventListener("wheel", (e) => {
+                if (uiState.firstPerson) return;
+                e.preventDefault();
+                orbit.radius = Math.max(7, Math.min(60, orbit.radius + e.deltaY * 0.015));
+                updateOrbitCamera();
+            }, { passive: false });
+
+            dom.addEventListener("touchstart", (e) => {
+                if (e.touches.length === 2) {
+                    orbit.pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                }
+            }, { passive: true });
+            dom.addEventListener("touchmove", (e) => {
+                if (e.touches.length === 2 && !uiState.firstPerson) {
+                    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    orbit.radius = Math.max(7, Math.min(60, orbit.radius + (orbit.pinchDist - d) * 0.05));
+                    orbit.pinchDist = d;
+                    updateOrbitCamera();
+                }
+            }, { passive: true });
+
+            window.addEventListener("keydown", (e) => {
+                fpState.keys[e.code] = true;
+                if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+                if (e.code === "KeyR" && !uiState.firstPerson) {
+                    uiState.currentRotation = (uiState.currentRotation + 90) % 360;
+                    document.getElementById("rotDegLabel").textContent = uiState.currentRotation + "°";
+                }
+                if (e.code === "KeyE" && uiState.firstPerson) executeNearbyInteraction();
+                if (e.code === "Space" && uiState.firstPerson && lifeState.posture !== "walk") {
+                    document.getElementById("btnStandUp").click();
+                }
+            });
+            window.addEventListener("keyup", (e) => { fpState.keys[e.code] = false; });
+
+            const joyZone = document.getElementById("touchJoystickZone");
+            const joyKnob = document.getElementById("touchJoystickKnob");
+            joyZone.addEventListener("touchmove", (e) => {
+                const t = e.touches[0];
+                const rect = joyZone.getBoundingClientRect();
+                const dx = Math.max(-36, Math.min(36, t.clientX - (rect.left + rect.width / 2)));
+                const dy = Math.max(-36, Math.min(36, t.clientY - (rect.top + rect.height / 2)));
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                fpState.joyX = dx / 36;
+                fpState.joyY = dy / 36;
+            }, { passive: true });
+            joyZone.addEventListener("touchend", () => {
+                joyKnob.style.transform = "translate(0px, 0px)";
+                fpState.joyX = 0;
+                fpState.joyY = 0;
+            });
+
+            window.addEventListener("resize", () => {
+                if (!camera || !renderer) return;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function stepFirstPersonMovement() {
+            if (!uiState.firstPerson) return;
+
+            if (lifeState.posture === "walk") {
+                const speed = 0.12;
+                let forward = 0, strafe = 0;
+                if (fpState.keys["KeyW"] || fpState.keys["ArrowUp"]) forward += 1;
+                if (fpState.keys["KeyS"] || fpState.keys["ArrowDown"]) forward -= 1;
+                if (fpState.keys["KeyA"] || fpState.keys["ArrowLeft"]) strafe -= 1;
+                if (fpState.keys["KeyD"] || fpState.keys["ArrowRight"]) strafe += 1;
+                forward -= fpState.joyY;
+                strafe += fpState.joyX;
+
+                if (Math.abs(forward) > 0.02 || Math.abs(strafe) > 0.02) {
+                    const sinY = Math.sin(fpState.yaw);
+                    const cosY = Math.cos(fpState.yaw);
+                    const dx = (-sinY * forward + cosY * strafe) * speed;
+                    const dz = (-cosY * forward - sinY * strafe) * speed;
+
+                    if (!checkCollisionAt(camera.position.x + dx, camera.position.z, fpState.currentFloor)) {
+                        camera.position.x += dx;
+                    }
+                    if (!checkCollisionAt(camera.position.x, camera.position.z + dz, fpState.currentFloor)) {
+                        camera.position.z += dz;
+                    }
+                }
+            }
+
+            updateStairElevationAndFloor();
+            detectNearbyInteractiveObject();
+
+            camera.lookAt(
+                camera.position.x - Math.sin(fpState.yaw) * Math.cos(fpState.pitch),
+                camera.position.y + Math.sin(fpState.pitch),
+                camera.position.z - Math.cos(fpState.yaw) * Math.cos(fpState.pitch)
+            );
+        }
+
+        function animateLoop() {
+            requestAnimationFrame(animateLoop);
+            const nowSec = performance.now() * 0.001;
+
+            if (lifeState.tvOn) updateTVScreenFrame(nowSec);
+
+            if (rainPointsGroup && rainPointsGroup.visible) {
+                const pts = rainPointsGroup.children[0];
+                const arr = pts.geometry.attributes.position.array;
+                for (let i = 1; i < arr.length; i += 3) {
+                    arr[i] -= 0.42;
+                    if (arr[i] < 0) arr[i] = 18;
+                }
+                pts.geometry.attributes.position.needsUpdate = true;
+            }
+
+            animatedWaterMeshes.forEach(w => {
+                if (w.isCascade) {
+                    w.mesh.position.y = w.baseY - Math.abs(Math.sin(nowSec * 6)) * 0.14;
+                } else {
+                    w.mesh.position.y = w.baseY + Math.sin(nowSec * 3.5 + w.phase) * 0.025;
+                }
+            });
+
+            animatedParticles.forEach(p => {
+                if (p.kind === "fireSpark") {
+                    p.mesh.position.y = p.baseY + Math.abs(Math.sin(nowSec * 5 + p.phase)) * 0.45;
+                    p.mesh.scale.setScalar(0.8 + Math.sin(nowSec * 8 + p.phase) * 0.3);
+                } else if (p.kind === "lava") {
+                    p.mesh.material.emissiveIntensity = 0.9 + Math.sin(nowSec * 4) * 0.35;
+                } else if (p.kind === "fountain") {
+                    p.mesh.position.y = p.baseY + Math.abs(Math.sin(nowSec * 4)) * 0.25;
+                } else if (p.kind === "heart") {
+                    p.mesh.rotation.y = nowSec * 1.4;
+                    p.mesh.position.y = p.baseY + Math.sin(nowSec * 3) * 0.16;
+                } else if (p.kind === "swimFish") {
+                    const ang = nowSec * 1.2 + p.phase;
+                    p.mesh.position.x = p.cx + Math.cos(ang) * 0.95;
+                    p.mesh.position.z = p.cz + Math.sin(ang) * 0.95;
+                    p.mesh.rotation.y = -ang;
+                }
+            });
+
+            animatedAnimals.forEach(an => {
+                an.angle += 0.008;
+                const nx = an.homeX + Math.cos(an.angle) * 0.72;
+                const nz = an.homeZ + Math.sin(an.angle * 0.8) * 0.72;
+                if (!checkCollisionAt(nx, nz, an.level)) {
+                    an.group.rotation.y = Math.atan2(nx - an.group.position.x, nz - an.group.position.z);
+                    an.group.position.x = nx;
+                    an.group.position.z = nz;
+                } else {
+                    an.angle += Math.PI * 0.6;
+                }
+                an.group.position.y = an.baseY + Math.abs(Math.sin(nowSec * 5 + an.angle)) * 0.08;
+
+                if (uiState.firstPerson) {
+                    const d = Math.hypot(camera.position.x - an.group.position.x, camera.position.z - an.group.position.z);
+                    if (d < 3.2 && Date.now() - SoundEngine.lastAnimalSoundAt > 2400) {
+                        SoundEngine.lastAnimalSoundAt = Date.now();
+                        SoundEngine.playAnimalSound(an.kind);
+                    }
+                }
+            });
+
+            stepFirstPersonMovement();
+            renderer.render(scene, camera);
+        }
+
+        // =========================================================================
+        // 11. MULTIJUGADOR PEERJS ASÍNCRONO (NUNCA BLOQUEA LA ENTRADA AL JUEGO)
+        // =========================================================================
+        let peer = null, conn = null;
+        function sendP2P(msg) { if (conn && conn.open) { try { conn.send(msg); } catch (_) {} } }
+
+        function saveAndBroadcastWorld() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(worldState));
+                document.getElementById("saveIndicator").textContent = "✓ Guardado";
+            } catch (_) {}
+            sendP2P({ type: "WORLD_SYNC", world: worldState });
+        }
+
+        function startOnlineRoom(code, role) {
+            worldState.roomCode = code.toUpperCase();
+            worldState.myRole = role;
+            worldState.isOnline = true;
+            document.getElementById("btnOpenShare").classList.remove("hidden");
+            document.getElementById("hudRoomCode").textContent = worldState.roomCode;
+            document.getElementById("p2pLabel").textContent = role === "host" ? "Esperando pareja..." : "Conectando...";
+
+            if (typeof Peer === "undefined") {
+                document.getElementById("p2pLabel").textContent = "Modo Local";
+                return;
+            }
+            try {
+                if (peer) { try { peer.destroy(); } catch (_) {} }
+                peer = new Peer(`${PEER_PREFIX}${worldState.roomCode}-${role}`, {
+                    config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] }
+                });
+                peer.on("open", () => {
+                    if (role === "guest") bindConn(peer.connect(`${PEER_PREFIX}${worldState.roomCode}-host`, { reliable: true }));
+                });
+                peer.on("connection", c => bindConn(c));
+                peer.on("error", () => {
+                    document.getElementById("p2pLabel").textContent = "Sala Local";
+                });
+            } catch (_) {
+                document.getElementById("p2pLabel").textContent = "Sala Local";
+            }
+        }
+
+        function bindConn(c) {
+            conn = c;
+            c.on("open", () => {
+                document.getElementById("p2pDot").className = "w-2 h-2 rounded-full bg-emerald-500";
+                document.getElementById("p2pLabel").textContent = "🟢 Pareja en línea";
+                showToast("💕 ¡Tu pareja entró al mundo 3D!");
+                if (worldState.myRole === "host") saveAndBroadcastWorld();
+            });
+            c.on("data", data => {
+                if (data.type === "WORLD_SYNC" && data.world) {
+                    worldState = data.world;
+                    rebuildTerrainPlatform();
+                    rebuildAllPlacedMeshes();
+                } else if (data.type === "CURSOR") {
+                    partnerAvatar3D.visible = true;
+                    partnerAvatar3D.position.set(data.gx * CELL_SIZE, data.level * FLOOR_HEIGHT, data.gz * CELL_SIZE);
+                } else if (data.type === "CHAT") {
+                    appendChatBubble(data.sender, data.emoji, data.text, false);
+                }
+            });
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById("toastBanner");
+            el.textContent = msg;
+            el.classList.remove("hidden");
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.add("hidden"), 2600);
+        }
+
+        function renderColorSwatches() {
+            const row = document.getElementById("colorSwatchesRow");
+            row.innerHTML = "";
+            COLOR_PALETTE.forEach(c => {
+                const active = uiState.selectedColorHex === c.hex;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = `w-5 h-5 rounded-full border shrink-0 transition-transform ${active ? "border-slate-900 scale-125 ring-2 ring-emerald-400" : "border-white"}`;
+                btn.style.background = c.hex ? c.hex : "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)";
+                btn.addEventListener("click", () => {
+                    uiState.selectedColorHex = c.hex;
+                    renderColorSwatches();
+                });
+                row.appendChild(btn);
+            });
+        }
+
+        function renderCatalogItems() {
+            const row = document.getElementById("catalogItemsRow");
+            row.innerHTML = "";
+            const q = uiState.searchQuery.trim().toLowerCase();
+            document.getElementById("terrainExpandControls").classList.toggle("hidden", uiState.activeCat !== "terreno" || q.length > 0);
+
+            const filtered = q
+                ? CATALOG.filter(c => c.name.toLowerCase().includes(q))
+                : CATALOG.filter(c => c.cat === uiState.activeCat);
+
+            filtered.slice(0, 220).forEach(item => {
+                const active = uiState.selectedItemId === item.id && uiState.activeTool === "place";
+                const card = document.createElement("button");
+                card.type = "button";
+                card.className = `px-2.5 py-1.5 rounded-2xl flex flex-col items-center gap-0.5 shrink-0 border-2 transition-all ${
+                    active ? "bg-emerald-600 border-emerald-300 text-white scale-105 shadow" : "bg-white border-slate-200 text-slate-800"
+                }`;
+                card.innerHTML = `<span class="text-lg">${item.icon}</span><span class="text-[10px] font-extrabold whitespace-nowrap">${item.name}</span>`;
+                card.addEventListener("click", () => {
+                    uiState.selectedItemId = item.id;
+                    setActiveTool("place");
+                    renderCatalogItems();
+                });
+                row.appendChild(card);
+            });
+        }
+
+        function setActiveTool(t) {
+            uiState.activeTool = t;
+            document.querySelectorAll(".tool-btn").forEach(b => {
+                b.className = b.dataset.tool === t
+                    ? "tool-btn px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0"
+                    : "tool-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold shrink-0";
+            });
+            if (t !== "move") document.getElementById("fineTunePanel").classList.add("hidden");
+        }
+
+        document.querySelectorAll(".tool-btn").forEach(b => b.addEventListener("click", () => {
+            setActiveTool(b.dataset.tool);
+            renderCatalogItems();
+        }));
+        document.getElementById("btnRotatePiece").addEventListener("click", () => {
+            uiState.currentRotation = (uiState.currentRotation + 90) % 360;
+            document.getElementById("rotDegLabel").textContent = uiState.currentRotation + "°";
+        });
+        document.getElementById("btnUndo").addEventListener("click", () => {
+            if (!uiState.undoStack.length) return;
+            worldState.items = JSON.parse(uiState.undoStack.pop());
+            saveAndBroadcastWorld();
+            rebuildAllPlacedMeshes();
+        });
+        document.getElementById("catalogSearchInput").addEventListener("input", (e) => {
+            uiState.searchQuery = e.target.value;
+            renderCatalogItems();
+        });
+
+        document.querySelectorAll(".cat-tab").forEach(tab => {
+            tab.addEventListener("click", () => {
+                uiState.activeCat = tab.dataset.cat;
+                uiState.searchQuery = "";
+                document.getElementById("catalogSearchInput").value = "";
+                document.querySelectorAll(".cat-tab").forEach(t => {
+                    t.className = t.dataset.cat === uiState.activeCat
+                        ? "cat-tab px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-display font-bold text-xs shrink-0"
+                        : "cat-tab px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs shrink-0";
+                });
+                const first = CATALOG.find(c => c.cat === uiState.activeCat);
+                if (first) uiState.selectedItemId = first.id;
+                renderCatalogItems();
+            });
+        });
+
+        function updateFloorHudLabel() {
+            document.getElementById("floorLevelLabel").textContent = `📐 Piso ${uiState.currentLevel + 1}`;
+            rebuildTerrainPlatform();
+            updateOrbitCamera();
+        }
+        document.getElementById("btnFloorUp").addEventListener("click", () => {
+            uiState.currentLevel += 1;
+            if (uiState.currentLevel + 1 > worldState.maxFloorCount) {
+                worldState.maxFloorCount = uiState.currentLevel + 1;
+                showToast(`🏢 ¡Piso ${uiState.currentLevel + 1} desbloqueado!`);
+            }
+            updateFloorHudLabel();
+        });
+        document.getElementById("btnFloorDown").addEventListener("click", () => {
+            uiState.currentLevel = Math.max(0, uiState.currentLevel - 1);
+            updateFloorHudLabel();
+        });
+
+        document.getElementById("btnRoofMode").addEventListener("click", () => {
+            uiState.roofMode = (uiState.roofMode + 1) % 3;
+            applyRoofVisibilityMode();
+        });
+        document.querySelectorAll(".sky-btn").forEach(b => b.addEventListener("click", () => applySkyAndLighting(b.dataset.sky)));
+
+        document.querySelectorAll(".biome-btn").forEach(btn => btn.addEventListener("click", () => {
+            worldState.biome = btn.dataset.biome;
+            rebuildTerrainPlatform();
+            applySkyAndLighting(uiState.skyMode);
+            saveAndBroadcastWorld();
+        }));
+        document.querySelectorAll(".expand-land-btn").forEach(btn => btn.addEventListener("click", () => {
+            const d = btn.dataset.expand;
+            if (d === "north") worldState.bounds.minZ -= 2;
+            if (d === "south") worldState.bounds.maxZ += 2;
+            if (d === "east")  worldState.bounds.maxX += 2;
+            if (d === "west")  worldState.bounds.minX -= 2;
+            rebuildTerrainPlatform();
+            saveAndBroadcastWorld();
+            showToast("🌍 ¡Parcela ampliada!");
+        }));
+
+        document.getElementById("btnFirstPerson").addEventListener("click", () => {
+            uiState.firstPerson = true;
+            lifeState.posture = "walk";
+            fpState.currentFloor = uiState.currentLevel;
+            document.getElementById("fpFloorBadge").textContent = `Piso ${fpState.currentFloor + 1}`;
+            hoverGhostGroup.visible = false;
+            document.getElementById("topHud").classList.add("hidden");
+            document.getElementById("builderDock").classList.add("hidden");
+            document.getElementById("fineTunePanel").classList.add("hidden");
+            document.getElementById("firstPersonHud").classList.remove("hidden");
+            camera.position.set(0, fpState.currentFloor * FLOOR_HEIGHT + fpState.eyeHeight, 7);
+            fpState.yaw = 0;
+            fpState.pitch = 0;
+        });
+        document.getElementById("btnExitFirstPerson").addEventListener("click", () => {
+            uiState.firstPerson = false;
+            lifeState.posture = "walk";
+            document.getElementById("firstPersonHud").classList.add("hidden");
+            document.getElementById("topHud").classList.remove("hidden");
+            document.getElementById("builderDock").classList.remove("hidden");
+            updateOrbitCamera();
+        });
+
+        function appendChatBubble(sender, emoji, text, isMine) {
+            const list = document.getElementById("workChatList");
+            const div = document.createElement("div");
+            div.className = `p-2 rounded-xl ${isMine ? "bg-emerald-600 text-white ml-6" : "bg-slate-100 text-slate-800 mr-6"}`;
+            div.innerHTML = `<div class="text-[10px] font-extrabold opacity-80">${emoji} ${sender}</div><div class="font-semibold">${text}</div>`;
+            list.appendChild(div);
+            list.scrollTop = list.scrollHeight;
+        }
+        document.getElementById("btnToggleChat").addEventListener("click", () => document.getElementById("workChatDrawer").classList.toggle("hidden"));
+        document.getElementById("btnCloseChat").addEventListener("click", () => document.getElementById("workChatDrawer").classList.add("hidden"));
+        document.getElementById("workChatForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const inp = document.getElementById("workChatInput");
+            const txt = inp.value.trim();
+            if (!txt) return;
+            inp.value = "";
+            appendChatBubble(uiState.myName, uiState.myEmoji, txt, true);
+            sendP2P({ type: "CHAT", sender: uiState.myName, emoji: uiState.myEmoji, text: txt });
+        });
+
+        function openShareModal() {
+            document.getElementById("shareCodeBig").textContent = worldState.roomCode;
+            const msg = encodeURIComponent(`¡Entrá a nuestra casa 3D en vivo! 🏡💕\nEnlace: ${window.location.href}\nCódigo: ${worldState.roomCode}`);
+            document.getElementById("linkShareWhatsapp").href = `https://wa.me/?text=${msg}`;
+            document.getElementById("modalShare").classList.remove("hidden");
+        }
+        document.getElementById("btnOpenShare").addEventListener("click", openShareModal);
+        document.getElementById("closeModalShare").addEventListener("click", () => document.getElementById("modalShare").classList.add("hidden"));
+        document.getElementById("btnCopyRoomCode").addEventListener("click", () => {
+            const ta = document.createElement("textarea");
+            ta.value = worldState.roomCode;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+            showToast("📋 ¡Código copiado!");
+        });
+
+        function seedStarterWorld() {
+            if (worldState.items.length > 0) return;
+            worldState.items = [
+                { uid: "st-1", typeId: "mountain_waterfall_2x2", gx: -5, gz: -5, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-2", typeId: "tile_river_straight",    gx: -4, gz: -3, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-3", typeId: "lagoon_water_2x2",       gx: -5, gz: -1, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-4", typeId: "tile_garden_soil",       gx:  3, gz:  3, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-5", typeId: "picnic_blanket",         gx:  1, gz:  3, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-6", typeId: "party_radio",            gx:  0, gz:  3, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-7", typeId: "animal_panda",           gx:  2, gz:  1, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-8", typeId: "animal_dino",            gx:  4, gz:  1, offX: 0, offZ: 0, level: 0, rotY: 0 },
+                { uid: "st-9", typeId: "sala_tv_stand_base",     gx: -1, gz: -1, offX: 0, offZ: 0, level: 0, rotY: 0 }
+            ];
+        }
+
+        function enterWorkspace(mode, code = "") {
+            // 1. Ocultar el lobby INMEDIATAMENTE para que nunca se quede trabado
+            document.getElementById("lobbyOverlay").classList.add("hidden");
+            document.getElementById("topHud").classList.remove("hidden");
+            document.getElementById("builderDock").classList.remove("hidden");
+
+            try { SoundEngine.init(); } catch (_) {}
+
+            uiState.myName = document.getElementById("lobbyNickname").value.trim() || "Arqui";
+            uiState.myGender = document.getElementById("lobbyGenderSelect").value || "chica";
+            uiState.myEmoji = document.getElementById("lobbyAvatarEmoji").value || "🐼";
+            const outfit = OUTFITS.find(o => o.id === lifeState.outfitId) || OUTFITS[0];
+            const gLabel = uiState.myGender === "chica" ? "👩 Chica" : (uiState.myGender === "chico" ? "👨 Chico" : "✨ Libre");
+            document.getElementById("fpOutfitBadge").textContent = `${gLabel} · ${outfit.name}`;
+
+            refreshMirrorTexture();
+            updateInventoryHud();
+            seedStarterWorld();
+            rebuildTerrainPlatform();
+            rebuildAllPlacedMeshes();
+            renderColorSwatches();
+            renderCatalogItems();
+
+            // 2. Iniciar conexión online en segundo plano sin bloquear la escena 3D
+            if (mode === "host") {
+                const c = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+                startOnlineRoom(c, "host");
+                openShareModal();
+            } else if (mode === "guest") {
+                startOnlineRoom(code, "guest");
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            initThreeScene();
+            initSeedsModal();
+
+            const avRow = document.getElementById("lobbyAvatarColors");
+            ["#10b981", "#f43f5e", "#3b82f6", "#f59e0b", "#a855f7"].forEach(col => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "w-6 h-6 rounded-full border-2 border-white shadow";
+                b.style.background = col;
+                b.addEventListener("click", () => { uiState.myColor = col; });
+                avRow.appendChild(b);
+            });
+
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+                        document.getElementById("btnResumeSaved").classList.remove("hidden");
+                        document.getElementById("btnResumeSaved").addEventListener("click", () => {
+                            worldState = parsed;
+                            enterWorkspace(worldState.isOnline && worldState.roomCode ? worldState.myRole : "solo", worldState.roomCode);
+                        });
+                    }
+                }
+            } catch (_) {}
+
+            document.getElementById("btnCreateRoom").addEventListener("click", () => enterWorkspace("host"));
+            document.getElementById("btnJoinRoom").addEventListener("click", () => {
+                const code = document.getElementById("lobbyJoinCode").value.trim().toUpperCase();
+                if (!code) {
+                    showToast("🔑 Escribí el código de sala o entrá rápido.");
+                    return;
+                }
+                enterWorkspace("guest", code);
+            });
+            document.getElementById("btnSoloMode").addEventListener("click", () => enterWorkspace("solo"));
+            document.getElementById("btnBackLobby").addEventListener("click", () => {
+                document.getElementById("topHud").classList.add("hidden");
+                document.getElementById("builderDock").classList.add("hidden");
+                document.getElementById("lobbyOverlay").classList.remove("hidden");
+            });
+        });
+    </script>
+</body>
+</html>
